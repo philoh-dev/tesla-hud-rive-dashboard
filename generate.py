@@ -604,8 +604,6 @@ class Scene:
             apply_projection(self,self.document)
             from vehicle_angles import apply_angle_sprites
             apply_angle_sprites(self,self.document)
-            from road_dynamics import add_dynamics
-            add_dynamics(self,self.document)
         return self.document
 
     def number_condition(self,transition,prop,value,operator='equal'):

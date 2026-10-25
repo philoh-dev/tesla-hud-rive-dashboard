@@ -224,13 +224,17 @@ retain their flat-road orientation. The default MYJ SG export is about 4.40 MB.
 
 Build with `python build.py --vehicle model-y-juniper-stealth-grey`.
 
-### Asset-preserving road texture dynamics
+### Stable vehicle placement
 
-`road_dynamics.py` adds speed-scaled sine vibration only to the two MYJ SG blind-spot vehicle bodies, capped at 0.5 output pixels at the 1800x1080 design viewport. The projected depth scale is compensated so the amplitude stays consistent through curves. Frequency is four cycles per 12 m of road travel. Ego body and all contact shadows stay steady. Effects return to baseline at zero speed or outside Drive/Reverse. Typed units conversion matches the existing metric/imperial road clock; all lane dashes share that clock. No vehicle artwork is modified.
+Ego and blind-spot vehicles have no speed-driven vibration or road-phase
+translation. Blind-spot cars retain their fixed lane depth, smooth occupancy
+fade and curvature-aligned anchors. Only the lane markings scroll with speed;
+contact shadows remain grounded. The former `road_dynamics.py` vibration module
+has been removed.
 
 ### Exclusive angle poses (overlap fix)
 
-`vehicle_angles.py` now puts each vehicle's three views inside a native Solo. A state-machine layer selects a child with a held ID keyframe and zero-duration transitions, guaranteeing only one silhouette is rendered. Angled poses use raw `egoSteeringAngle` only above +50 or below -50 degrees; the inclusive [-50, 50] range selects the straight view. Direct opposite-turn selection is supported. Parent gear/occupancy/warning gates, curved anchors and road-texture vibration are retained. Regression coverage checks mutually exclusive transition conditions, exact steering thresholds and absence of per-pose opacity blending.
+`vehicle_angles.py` now puts each vehicle's three views inside a native Solo. A state-machine layer selects a child with a held ID keyframe and zero-duration transitions, guaranteeing only one silhouette is rendered. Angled poses use raw `egoSteeringAngle` only above +50 or below -50 degrees; the inclusive [-50, 50] range selects the straight view. Direct opposite-turn selection is supported. Parent gear/occupancy/warning gates and curved anchors are retained. Regression coverage checks mutually exclusive transition conditions, exact steering thresholds and absence of per-pose opacity blending.
 
 Ego angle sprites match the straight rear view's 875-source-pixel opaque body height with uniform scaling, while retaining the same rear tire baseline. This avoids the previous width-only normalization shrinking the angled body vertically.
 

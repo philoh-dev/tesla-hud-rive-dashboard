@@ -685,37 +685,21 @@ class NewhavenDesignTest(unittest.TestCase):
             self.assertAlmostEqual(math.degrees(heading),5*bend)
             self.assertLessEqual(abs(heading),MAX_VEHICLE_HEADING)
 
-    def test_road_texture_motion_is_bounded_and_settles_at_rest(self):
-        from road_dynamics import dynamics_expressions,DESIGN_SCALE
-        from myj_projection import EGO_CHASE_Y
-        expressions=dynamics_expressions(EGO_CHASE_Y)
-        def values(speed,phase,gear=4,imperial=0):
-            variables=dict(egoSpeed=speed,_roadPhase=phase,gear=gear,input=imperial,
-                           min=min,max=max,pow=pow,sqrt=math.sqrt,sin=math.sin)
-            return {k:eval(v,{'__builtins__':{}},variables) for k,v in expressions.items()}
-        for speed in (0,25,100,200):
-            for gear in (1,2,3,4):
-                for step in range(61):
-                    v=values(speed,step/60,gear)
-                    self.assertLessEqual(abs((v['body_y']-EGO_CHASE_Y)*DESIGN_SCALE),.5+1e-9)
-                    if speed==0 or gear in (1,3):
-                        self.assertEqual(v,dict(body_y=EGO_CHASE_Y))
-        for phase in (0,.13,.27,.81,1):
-            a,b=values(60,phase,imperial=1),values(60*1.609344,phase)
-            for key in a:
-                self.assertAlmostEqual(a[key],b[key])
-        a,b=values(100,0),values(100,1)
-        for key in a:
-            self.assertAlmostEqual(a[key],b[key])
+    def test_blind_spot_cars_have_no_road_phase_vibration(self):
         native=self.scene.find(".//Node[@name='Native 800 pixel scene']")
+        self.assertIsNone(native.find(".//Node[@name='Ground anchored tire pressure']"))
         ego=native.find("Node[@name='Driving ego vehicle view selector']")
         self.assertIsNone(ego.find("DataBindContext[@propertyKey='14']"))
-        self.assertIsNone(native.find(".//Node[@name='Ground anchored tire pressure']"))
         for side in ('left','right'):
-            vibration=native.find(f".//Node[@name='{side} road vibration']")
-            self.assertIsNotNone(vibration.find("DataBindContext[@propertyKey='14']"))
-            self.assertEqual(len(vibration.findall('Node')),2)
-            self.assertTrue(all(n.get('name','').endswith(' vehicle view selector') for n in vibration.findall('Node')))
+            self.assertIsNone(native.find(f".//Node[@name='{side} road vibration']"))
+            placement=native.find(f".//Node[@name='{side} projected lane placement']")
+            for color in ('red','grey'):
+                selector=placement.find(f"Node[@name='{side} {color} vehicle view selector']")
+                self.assertIsNotNone(selector)
+                self.assertIsNone(selector.find("DataBindContext[@propertyKey='14']"))
+            car=native.find(f"Node[@name='{side} blind spot']")
+            self.assertFalse(any(b.get('sourcePathIds')==f"1:1-{IDS['_roadPhase']}" for b in car.iter('DataBindContext')))
+
     def test_pose_selection_is_exclusive_above_50_degrees_with_zero_crossfade(self):
         from vehicle_angles import select_pose
         main=self.scene.find("Artboard[@name='Newhaven']")

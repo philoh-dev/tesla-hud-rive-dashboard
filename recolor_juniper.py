@@ -136,7 +136,7 @@ image generation or geometry changes. Both steering directions use the same
 mirrored intermediate pose, selected only beyond +/-50 degrees.
 
 The dashboard shares the Stealth Grey projected road, blind-spot cars, contact
-shadows, 20%-lower ego position and blind-spot-only vibration. Full sources stay
+shadows, 20%-lower ego position and steady blind-spot vehicles. Full sources stay
 in this folder; compact export artwork is in `assets/optimized/{vehicle}`.
 ''',encoding='utf-8')
     print(vehicle)
