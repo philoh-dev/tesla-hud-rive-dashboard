@@ -111,20 +111,6 @@ def enhance_driving(scene, document, properties):
                         curve=dict(x1=.42,y1=0,x2=1,y2=1) if name=='exiting' else dict(x1=0,y1=0,x2=.58,y2=1)
                         scene.el(node,'CubicEaseInterpolator',**curve)
     
-    # The existing smoothed steering signal curves the distant road. Translate its
-    # near edges in the opposite direction to show the fixed ego car changing its
-    # position within the lane; neighboring vehicles follow that road translation.
-    for name,scale in (('left blind spot',-8),('right blind spot',-8),
-                       ('Speed driven road',-8)):
-        tag='NestedArtboard' if name=='Speed driven road' else 'Node'
-        target=native.find(f"{tag}[@name='{name}']")
-        assert target is not None
-        base=float(target.get('x','0'))
-        scene.bind(target,'_roadBend',13,scene.formula(name+' steering shift',
-                                                       f'{base}+{scale}*input'))
-    
-    # Local movement is nested inside the arrival motion and steering-shifted car
-    # group. Its X/Y values therefore add to the road's steering offset on screen.
     # Each neighboring car has independent, intermittent corrections.
     car_schedules={
         'left': ((5,2.0,8,-5),(12,2.8,-7,10),(18,2.2,10,-9),(7,2.5,0,0)),

@@ -2,8 +2,51 @@
 from pathlib import Path
 import json
 import xml.etree.ElementTree as ET
+import copy
+from generate import REFERENCE_EGO_FILE
 
 ROOT = Path(__file__).resolve().parent
+
+
+def is_chase_asset(path):
+    return Path(path).name in ('drive-chase.png',REFERENCE_EGO_FILE)
+
+
+def compact_runtime_objects(doc):
+    """Share identical stateless formulas; retain every stateful converter.
+
+    Formula input tokens and their VM bindings form part of the identity.
+    Interpolators and converter groups deliberately keep separate instances.
+    Exposed VM/property, artboard, state-machine and animation names remain.
+    """
+    canonical={}
+    references={}
+    for formula in list(doc.findall('DataConverterFormula')):
+        content=copy.deepcopy(formula)
+        content.attrib.pop('id',None)
+        content.attrib.pop('name',None)
+        # Whitespace is authoring-only and must not affect formula identity.
+        for element in content.iter():
+            element.text=None
+            element.tail=None
+        signature=ET.tostring(content)
+        identity=formula.get('id')
+        if signature in canonical:
+            references[identity]=canonical[signature]
+            doc.remove(formula)
+        else:
+            canonical[signature]=identity
+    for element in doc.iter():
+        for attribute in ('converterId',):
+            identity=element.get(attribute)
+            if identity in references:
+                element.set(attribute,references[identity])
+        # These are internal draw/transform/conversion objects, not host inputs.
+        if element.tag in {'Node','Shape','Image','PointsPath','StraightVertex',
+                           'Fill','Stroke','SolidColor','DataConverterFormula',
+                           'DataConverterGroup','DataConverterInterpolator'}:
+            element.attrib.pop('name',None)
+    return doc
 
 
 def compact_document(doc,trim_textures=True):
@@ -12,11 +55,12 @@ def compact_document(doc,trim_textures=True):
         path = asset.get('file')
         if asset.tag == 'FontAsset':
             path = 'assets/optimized/' + Path(path).name
-        elif path.endswith('/drive-chase.png'):
+        elif is_chase_asset(path):
             ego_ids.add(asset.get('id'))
             vehicle=Path(path).parent.name
-            path = ('assets/optimized/drive-chase.png' if vehicle=='model-y-juniper-stealth-grey'
-                    else f'assets/optimized/{vehicle}/drive-chase.png')
+            filename=Path(path).name
+            path = (f'assets/optimized/{filename}' if vehicle=='model-y-juniper-stealth-grey'
+                    else f'assets/optimized/{vehicle}/{filename}')
         asset.set('file', (ROOT / path).as_posix())
     for image in doc.iter('Image'):
         if image.get('assetId') in ego_ids:
@@ -61,6 +105,7 @@ def trim_and_share_textures(doc):
 
 def prepare_export():
     doc = compact_document(ET.parse(ROOT / 'scene.rml').getroot())
+    compact_runtime_objects(doc)
     folder = ROOT / 'build/compact-export'
     folder.mkdir(parents=True, exist_ok=True)
     ET.indent(doc, space='  ')

@@ -24,6 +24,7 @@ VEHICLES = (DEFAULT_VEHICLE, 'model-3-highland-stealth-grey',
             'generic-vehicle')
 JUNIPER_VEHICLES = tuple(vehicle for vehicle in VEHICLES if vehicle.startswith('model-y-juniper-'))
 VEHICLE_ASSET_DIR = f'assets/vehicle/{DEFAULT_VEHICLE}'
+REFERENCE_EGO_FILE = 'drive-chase-reference.png'
 # Repository-relative assets; blind-spot cars and indicators are shared.
 ASSETS = {
     "ego": f"{VEHICLE_ASSET_DIR}/drive.png",
@@ -47,10 +48,11 @@ def vehicle_assets(vehicle=DEFAULT_VEHICLE):
             assets[side+'_grey'] = f'assets/vehicle/{DEFAULT_VEHICLE}/blind-spot-grey.png'
             assets[side+'_red'] = f'assets/vehicle/{DEFAULT_VEHICLE}/blind-spot-red.png'
     if vehicle in PROJECTED_JUNIPERS:
-        assets['ego'] = f'assets/vehicle/{vehicle}/drive-chase.png'
+        chase = REFERENCE_EGO_FILE if vehicle==DEFAULT_VEHICLE else 'drive-chase.png'
+        assets['ego'] = f'assets/vehicle/{vehicle}/{chase}'
         for side in ('left', 'right'):
             for color in ('grey', 'red'):
-                assets[side+'_'+color] = f'assets/vehicle/{DEFAULT_VEHICLE}/blind-spot-projected-{color}.png'
+                assets[side+'_'+color] = f'assets/vehicle/{DEFAULT_VEHICLE}/view-angles/{color}-rear-hood.png'
     return assets
 
 
@@ -68,7 +70,8 @@ PROPERTIES = {
     "dataSourceType": ("String", "demo"),
     "darkMode": ("Boolean", True),
     # Expose the host setting, but deliberately ignore it for the OLED black
-    # background: dark mode must remain #000000 even when gray is requested.
+    # base background stays #000000 even when gray is requested. The optional
+    # telemetry-driven ambient glow is a separate layer above this base.
     "darkModeBackgroundGray": ("Number", 0),
     "accSetSpeed": ("Number", 130),
     "selfdriveActive": ("Boolean", False),
@@ -78,12 +81,23 @@ PROPERTIES = {
     "showOdometer": ("Boolean", True),
     # DashPilot supplies steering-wheel degrees: negative left, positive right.
     "egoSteeringAngle": ("Number", 0),
-    # Private animation state, never written by the host. Separate phase and
-    # smoothed bend let the dashes move along the curve without smoothing speed.
+    # Private animation state, never written by the host.
     "_roadPhase": ("Number", 0),
-    "_roadBend": ("Number", 0),
+    "_leftBoundaryReveal": ("Number", 0),
+    "_rightBoundaryReveal": ("Number", 0),
+    "ambientLightingColor": ("Color", "FF000000"),
+    "ambientLightingHex": ("String", ""),
+    "ambientLightingRed": ("Number", 0),
+    "ambientLightingGreen": ("Number", 0),
+    "ambientLightingBlue": ("Number", 0),
+    "ambientLightingBrightness": ("Number", 0),
+    "ambientLightingEnableEffectRaw": ("Number", 0),
+    "ambientLightingSectionMaskRaw": ("Number", 0),
+    "ambientLightingAvailable": ("Boolean", False),
 }
-IDS = {key: f"1:{index + 10}" for index, key in enumerate(PROPERTIES)}
+# Reserve retired steering slots 1:40-43 so host property IDs stay stable.
+IDS = {key: f"1:{index if index < 40 else index+4}"
+       for index,key in enumerate(PROPERTIES,10)}
 from road_projection_cache import SAMPLE_DEFAULTS
 # Keep existing telemetry IDs stable, including universal vehicleDesign 1:100.
 for index,(name,value) in enumerate(SAMPLE_DEFAULTS.items()):
@@ -132,14 +146,9 @@ BATTERY = ("floor(min(100,max(0,(round(nominalEnergyRemaining*100)-"
 BATTERY_VISIBLE = f"showCarBattery*min(1,max(0,nominalEnergyRemaining*100))*min(1,{AVAILABLE})"
 PHYSICAL_SPEED = "max(0,egoSpeed)*(1+0.609344*isImperial)"
 ROAD_RATE = f"({PHYSICAL_SPEED})/43.2*({equal('gear',4)}-{equal('gear',2)})"
-ROAD_BEND = "min(1,max(0,(input-2)/88))-min(1,max(0,(0-input-2)/88))"
-ROAD_BEND_PIXELS = 95
-ROAD_BEND_ANCHOR = 240
-ROAD_STEERING_SMOOTHING = .12
 FORMULAS = {
     "Park": PARK, "Driving": DRIVE, "Battery Percent": BATTERY,
     "Battery Visible": BATTERY_VISIBLE, "Road Rate": ROAD_RATE,
-    "Road steering dead zone and clamp": ROAD_BEND,
     "Power Up": "min(100,max(0,input))*4.5",
     "Power Down": "min(100,max(0,0-input))*4.5",
     "Phone Battery Percent": "floor(min(100,max(0,input)))",
@@ -250,6 +259,35 @@ class Scene:
                                  f'{light_channel}+({dark_channel}-{light_channel})*input')
             self.bind(solid,'darkMode',key,self.chain(
                 f'Theme boolean channel {dark_channel} {light_channel}','2:3',formula))
+
+    def battery_color(self, rectangle, source, percentage, label):
+        # rect() returns its Rectangle; find the owning shape in the document.
+        shape=next(s for s in self.document.iter('Shape') if rectangle in list(s))
+        solid=shape.find('Fill/SolidColor')
+        low=f'min(1,max(0,21-({percentage})))'
+        for key,normal,warning in ((118,92,255),(136,189,159),(210,104,10)):
+            self.bind(solid,source,key,self.formula(label+f' charge color {key}',
+                      f'{normal}+({warning}-{normal})*({low})'))
+
+    def ambient_glow(self,main):
+        # Last visual sibling draws behind the dashboard contents. A single
+        # clipped vector gradient needs no bitmap, blur pass or animation loop.
+        available=self.node(main,'Ambient lighting availability')
+        self.bind(available,'ambientLightingAvailable',18,'2:3')
+        brightness=self.node(available,'Ambient lighting brightness')
+        self.bind(brightness,'ambientLightingBrightness',18,self.formula(
+                  'Ambient brightness','min(100,max(0,input))/100'))
+        strength=self.node(brightness,'Subtle ambient lighting strength')
+        strength.set('opacity','0.4')
+        shape=self.el(strength,'Shape',name='Ambient lower edge glow',x=3000,y=1080,id=self.ident())
+        self.el(shape,'Rectangle',width=6000,height=680,y=-340)
+        gradient=self.el(self.el(shape,'Fill'),'LinearGradient',
+                         startX=0,startY=0,endX=0,endY=-680)
+        color=self.el(gradient,'GradientStop',position=0,colorValue='FF000000')
+        self.bind(color,'ambientLightingColor',38)
+        shoulder=self.el(gradient,'GradientStop',position=.25,colorValue='FF000000')
+        self.bind(shoulder,'ambientLightingColor',38)
+        self.el(gradient,'GradientStop',position=1,colorValue='00000000')
 
     def paint(self, parent, color, stroke=0, light=None):
         p = self.el(parent, "Stroke" if stroke else "Fill", name="Paint",
@@ -436,7 +474,11 @@ class Scene:
             # Convert the units flag at the binding boundary. A Boolean bound
             # inside a numeric formula token can use the wrong initial value
             # in the Windows renderer, making metric road travel too fast.
-            rate = self.formula('Road Rate',ROAD_RATE.replace('isImperial','input'))
+            road_rate=ROAD_RATE
+            if self.projected_driving:
+                from road_projection_cache import CYCLE_LENGTH
+                road_rate=f'({road_rate})*{12/CYCLE_LENGTH}'
+            rate = self.formula('Road Rate',road_rate.replace('isImperial','input'))
             # Keep this converter pipeline independent: playback rate must not
             # share mutable conversion state with visibility/theme bindings.
             units_text = self.ident()
@@ -508,6 +550,7 @@ class Scene:
         self.bind(percent,"nominalEnergyRemaining",13,self.formula("Percent position",
             "58+11*(1+min(1,max(0,("+BATTERY+")-9))+min(1,max(0,("+BATTERY+")-99)))"))
         fill = self.rect(bat,"Battery charge",2,12,40,10,"FF5CBD68",1,originX=0)
+        self.battery_color(fill,'nominalEnergyRemaining',BATTERY,'Car battery')
         self.bind(fill,"nominalEnergyRemaining",20,self.formula("Battery width",f"({BATTERY})*0.4"))
         self.rect(bat,"Battery empty",22,12,40,10,"FF252A2D",1,light="FFECF0F1")
         self.rect(bat,"Battery frame",22,12,44,14,"FF7C8589",2)
@@ -566,6 +609,7 @@ class Scene:
         self.bind(phone_percent,'phoneBattery',13,self.formula('Phone percent position',
             '42+11*(1+min(1,max(0,input-9))+min(1,max(0,input-99)))'))
         phone_fill=self.rect(phone_bat,'Phone battery charge',2,12,28,10,'FF5CBD68',1,originX=0)
+        self.battery_color(phone_fill,'phoneBattery',FORMULAS['Phone Battery Percent'],'Phone battery')
         self.bind(phone_fill,'phoneBattery',20,self.formula('Phone battery width',
                   '('+FORMULAS['Phone Battery Percent']+')*0.28'))
         self.rect(phone_bat,'Phone battery empty',16,12,28,10,'FF252A2D',1,light='FFECF0F1')
@@ -604,6 +648,7 @@ class Scene:
             apply_projection(self,self.document)
             from vehicle_angles import apply_angle_sprites
             apply_angle_sprites(self,self.document)
+        self.ambient_glow(main)
         return self.document
 
     def number_condition(self,transition,prop,value,operator='equal'):
@@ -676,20 +721,9 @@ class Scene:
                      clip=True,styleId="4:2",viewModelId="1:1",viewModelInstanceId="1:2",
                      isComponent=True,x=2400,y=0)
         self.el(road,"LayoutComponentStyle",name="Road layout",id="4:2")
-        # Target-to-source bindings publish native animated transforms into
-        # private VM fields. Geometry can then use both the moving road phase
-        # and a single smoothed steering value, with no scripts or host changes.
+        # Publish native travel phase without steering or scripts.
         phase=self.node(road,'Road phase clock')
         self.bind(phase,'_roadPhase',13).set('direction','true')
-        steering=self.node(road,'Smoothed road steering')
-        smoothing=self.ident()
-        self.el(self.document,'DataConverterInterpolator',id=smoothing,
-                name='Road steering smoothing',duration=ROAD_STEERING_SMOOTHING,
-                interpolationType='linear')
-        self.bind(steering,'egoSteeringAngle',13,self.chain(
-            'Smooth bounded road steering',
-            self.formula('Road steering dead zone and clamp',ROAD_BEND),smoothing))
-        self.bind(steering,'_roadBend',13).set('direction','true')
         for color,label in (("FF0071FF","Assist lanes"),("FFD9E0E3","Neutral lanes")):
             group=self.node(road,label)
             if label=="Assist lanes":
@@ -700,16 +734,13 @@ class Scene:
                 for row, (start, length) in enumerate(zip((-34,0,44,105,181,276,394),(12,17,24,33,44,58,74))):
                     y = start*384/480
                     bottom = (start+length)*384/480
-                    # Short polyline subdivisions follow the quadratic bend
-                    # smoothly even on the largest nearby dash. At zero steer
-                    # all points lie on the original straight boundary.
                     points=[(400+side*(self.road_top+(y+(bottom-y)*t)*self.road_spread/384),y+(bottom-y)*t)
                             for t in (0,.25,.5,.75,1)]
                     width = row+1
                     if self.approved_layout:
                         width *= min(1.0, (width/6.0)**.85)
                     vertices=self.polygon(group,f"Lane {label} {side} {row}",points,color,width,False,
-                                          light="FFECF0F1" if label=="Neutral lanes" else None)
+                                          light="FF687780" if label=="Neutral lanes" else None)
                     stroke=group[-1].find('Stroke')
                     stroke.set('id',self.ident())
                     width_expression = f'{row+1}+input'
@@ -727,10 +758,9 @@ class Scene:
                         moving_y=f'({start_y}+({end_y-start_y})*input)'
                         self.bind(vertex,'_roadPhase',25,self.formula(
                             f'Road dash y {row} {index}',moving_y))
-                        bend=f'{ROAD_BEND_PIXELS}*_roadBend*pow(max(0,1-({moving_y})/{ROAD_BEND_ANCHOR}),2)'
                         self.bind(vertex,'_roadPhase',24,self.formula(
                             f'Road dash x {side} {row} {index}',
-                            f'400+({side})*({self.road_top}+({moving_y})*{self.road_spread}/384)+({bend})'))
+                            f'400+({side})*({self.road_top}+({moving_y})*{self.road_spread}/384)'))
         animation=self.el(road,"LinearAnimation",name="One 12 metre road cycle",id="4:3",duration=60,fps=60,loopValue="loop")
         obj=self.el(animation,'KeyedObject',objectId=phase.get('id'))
         prop=self.el(obj,'KeyedProperty',propertyKey=13)

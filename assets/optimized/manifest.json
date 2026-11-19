@@ -34,5 +34,25 @@
   "model-y-juniper-ultra-red/drive-chase.png": {
     "bytes": 249388,
     "sha256": "df3acab553d14f6bb64012b9011c73ec15bd3c695abc23a4f4a05e240829bbba"
+  },
+  "drive-chase-reference.png": {
+    "bytes": 170629,
+    "sha256": "ba81d62e35331466e13091bac1874d881fac7fd9969f2c9448703928241602f8"
+  },
+  "textures/1f42cd873b48-grey-hood.png": {
+    "bytes": 27468,
+    "sha256": "8372531757d6461c95832224394502b60dc501e57c4be229851b66348faa3904"
+  },
+  "textures/0c239678f30f-red-hood.png": {
+    "bytes": 28896,
+    "sha256": "fbf548ae70d8edbe653d4fde7a4f7726c8eb5fdf9fa617fa3a9c3e65997a3637"
+  },
+  "textures/706c4642416d-grey-rear-hood.png": {
+    "bytes": 24263,
+    "sha256": "39ea4303e52067f8fbf6314acf176c2e2d54ed890d198b1d184a136eb1b2f7a8"
+  },
+  "textures/cc3ef3ee4c8d-red-rear-hood.png": {
+    "bytes": 26454,
+    "sha256": "384463e6117fb3623bade2bc7a332502e829a0748dd5188745c89d2ca3860a49"
   }
 }

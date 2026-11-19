@@ -4,12 +4,37 @@ import json
 from pathlib import Path
 import unittest
 from generate import ROOT, Scene
-from optimize_export import compact_document
+from optimize_export import compact_document,compact_runtime_objects,is_chase_asset
+import xml.etree.ElementTree as ET
 from universal import UniversalScene
 from juniper_variants import PROJECTED_JUNIPERS
 
 
 class CompactExportTest(unittest.TestCase):
+    def test_runtime_compaction_shares_formulas_and_keeps_state_and_host_contract(self):
+        doc=ET.fromstring('''<Rive>
+          <ViewModel name="DashViewModel"><ViewModelPropertyNumber name="egoSpeed" /></ViewModel>
+          <Artboard name="Newhaven"><StateMachine name="Newhaven dashboard" />
+            <Node name="Authoring label"><DataBindContext converterId="b" /></Node>
+          </Artboard>
+          <DataConverterFormula id="a" name="First"><FormulaTokenInput /></DataConverterFormula>
+          <DataConverterFormula id="b" name="Duplicate"><FormulaTokenInput /></DataConverterFormula>
+          <DataConverterFormula id="c"><FormulaTokenValue operationValue="1" /></DataConverterFormula>
+          <DataConverterInterpolator id="slow" duration="0.65" />
+          <DataConverterInterpolator id="fast" duration="0.08" />
+          <DataConverterGroup id="chain"><DataConverterGroupItem converterId="b" /></DataConverterGroup>
+        </Rive>''')
+        compact_runtime_objects(doc)
+        self.assertEqual(len(doc.findall('DataConverterFormula')),2)
+        self.assertEqual(len(doc.findall('DataConverterInterpolator')),2)
+        self.assertEqual(doc.find('.//Node/DataBindContext').get('converterId'),'a')
+        self.assertEqual(doc.find('.//DataConverterGroupItem').get('converterId'),'a')
+        self.assertIsNone(doc.find('.//Node').get('name'))
+        self.assertEqual(doc.find('ViewModel').get('name'),'DashViewModel')
+        self.assertEqual(doc.find('ViewModel/ViewModelPropertyNumber').get('name'),'egoSpeed')
+        self.assertEqual(doc.find('Artboard').get('name'),'Newhaven')
+        self.assertEqual(doc.find('.//StateMachine').get('name'),'Newhaven dashboard')
+
     def test_compact_assets_match_manifest(self):
         folder = ROOT / 'assets/optimized'
         for name, info in json.loads((folder / 'manifest.json').read_text()).items():
@@ -29,7 +54,7 @@ class CompactExportTest(unittest.TestCase):
             self.assertEqual(bindings, [dict(b.attrib) for b in doc.iter('DataBindContext')])
             for image in doc.iter('Image'):
                 before = images[image.get('id')]
-                if assets[image.get('assetId')].endswith('/drive-chase.png'):
+                if is_chase_asset(assets[image.get('assetId')]):
                     for key, old_size, new_size in (('scaleX', 1312, 640), ('scaleY', 1199, 585)):
                         self.assertAlmostEqual(float(before.get(key, '1'))*old_size,
                                                float(image.get(key))*new_size)
@@ -56,8 +81,8 @@ class CompactExportTest(unittest.TestCase):
             trim_and_share_textures(doc)
             self.assertEqual(bindings,[dict(b.attrib) for b in doc.iter('DataBindContext')])
             outputs={a.get('id'):a.get('file') for a in doc.iter('ImageAsset')}
-            self.assertEqual(len(outputs),10)
-            self.assertEqual(len(set(outputs.values())),10)
+            self.assertEqual(len(outputs),6)
+            self.assertEqual(len(set(outputs.values())),6)
             for image in doc.iter('Image'):
                 before=images[image.get('id')]
                 info=records[Path(assets[before['assetId']]).relative_to(ROOT).as_posix()]

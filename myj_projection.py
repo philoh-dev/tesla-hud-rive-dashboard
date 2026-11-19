@@ -1,100 +1,69 @@
-"""Reviewed low-angle road and stable adjacent-vehicle projection for MYJ SG."""
+"""Straight road and vehicle placement for the Juniper driving scene."""
+from math import hypot
 from pathlib import Path
-import math
 import xml.etree.ElementTree as ET
-from generate import ROAD_BEND_PIXELS, PARK, FORMULAS
+from generate import PARK, FORMULAS, REFERENCE_EGO_FILE
+from road_projection_cache import (INNER_STROKE,OUTER_STROKE,
+                                   ROAD_CONTACT_Y,Y_TOP,Y_BOTTOM,lane_width,
+                                   stroke_width,boundary_x,dash_y)
 ROOT = Path(__file__).resolve().parent
 
-# Metres on a flat road. Calibrate the 2D road canvas against the baked sprite
-# rather than claiming the sprite has a known 3D lens/camera calibration.
-HORIZON = 145.0
-FOCAL = 600.0
-LANE_WIDTH = 3.4
-PAINT_WIDTH = .12
-PAINT_LENGTH = 6.0
-CYCLE_LENGTH = 12.0
-NEAR_Z = 6.0
-FAR_Z = 186.0
 EGO_CHASE_SCALE = 109/946
+EGO_WIDTH_GAIN = 1.06
 EGO_LOWERING = .20*875*EGO_CHASE_SCALE
-ROAD_CONTACT_Y = 234 + 50/2.25 + 51
 CONTACT_Y = ROAD_CONTACT_Y + EGO_LOWERING
-CONTACT_Z = FOCAL/(109/2.0)
-DEPTH_SCALE = (ROAD_CONTACT_Y-HORIZON)*CONTACT_Z
-ADJACENT_CONTACT_Y = 374.0
-ADJACENT_WORLD_WIDTH = 2.1
-ADJACENT_LATERAL_OFFSET = 3.2
-ADJACENT_Z = DEPTH_SCALE/(ADJACENT_CONTACT_Y-HORIZON)
+ADJACENT_CONTACT_Y = .75*480
+ADJACENT_BODY_HEIGHT = 153
+ADJACENT_SPRITE_FOOT = 67
+ADJACENT_REAR_X = -9.0
+# Midpoint of the opaque silhouette, averaged between the grey and red sprites.
+ADJACENT_BODY_CENTER_X = -7.0
+ADJACENT_SCALE = 89.5/ADJACENT_BODY_HEIGHT
+ADJACENT_MID_Y = ADJACENT_CONTACT_Y-ADJACENT_BODY_HEIGHT*ADJACENT_SCALE/2
 EGO_CHASE_Y = CONTACT_Y-(1003-599.5)*EGO_CHASE_SCALE
-CURVE_HEADING = math.radians(5)
-CURVE_ACCELERATION = .0024
-HORIZON_SHIFT_FRACTION = .20
-# Set the arc's asymptotic heading so the VP reaches 20% of native canvas width.
-# This changes the ground path itself; it is not an extra screen-space warp.
-CURVE_TRANSITION = (800*HORIZON_SHIFT_FRACTION/FOCAL-CURVE_HEADING)/(.5*CURVE_ACCELERATION)
-MAX_VEHICLE_HEADING = math.radians(6)
-
-def ground_curve(z, bend):
-    """Smooth ground arc with a signed finite horizon; no far-tangent switch."""
-    d=z-CONTACT_Z
-    return bend*(CURVE_HEADING*d+.5*CURVE_ACCELERATION*d*d/
-                 (1+max(0,d)/CURVE_TRANSITION))
-
-def vanishing_point_x(bend):
-    return 400+FOCAL*bend*(CURVE_HEADING+.5*CURVE_ACCELERATION*CURVE_TRANSITION)
-
-def ground_slope_expression(z, bend):
-    d=f'(({z})-{CONTACT_Z})'
-    q=f'max(0,{d})'
-    return (f'({bend})*({CURVE_HEADING}+{CURVE_ACCELERATION}*'
-            f'({d})*(1+({q})/{2*CURVE_TRANSITION})/'
-            f'pow(1+({q})/{CURVE_TRANSITION},2))')
-
-def ground_curve_expression(z, bend='_roadBend'):
-    d=f'(({z})-{CONTACT_Z})'
-    return (f'({bend})*({CURVE_HEADING}*{d}+'
-            f'{.5*CURVE_ACCELERATION}*pow({d},2)/'
-            f'(1+max(0,{d})/{CURVE_TRANSITION}))')
-
-def lane_frame_expressions(z, offset, bend='_roadBend'):
-    """Offset the ground centerline along its unit normal, before projection."""
-    slope=ground_slope_expression(z,bend)
-    normal=f'sqrt(1+pow(({slope}),2))'
-    x=f'({ground_curve_expression(z,bend)})+{offset}/({normal})'
-    depth=f'(({z})-({offset})*({slope})/({normal}))'
-    return x,depth
-
-def lane_heading_expression(z, offset, bend='input'):
-    tangent=ground_slope_expression(str(z),bend)
-    # Small-angle tangent of the offset lane; inside/outside lane radii differ.
-    d=max(0,z-CONTACT_Z)
-    acceleration=CURVE_ACCELERATION/pow(1+d/CURVE_TRANSITION,3)
-    return f'min({MAX_VEHICLE_HEADING},max({-MAX_VEHICLE_HEADING},({tangent})/(1-({offset})*{acceleration}*{bend})))'
-
-def heading_pose(scene, image, width, height, scale, heading, mirror=1, pivot=(0,0)):
-    """Subtle image-plane heading cue for the existing 2D sprite.
-
-    This is not a new 3D view: true yaw needs angle-specific artwork.
-    """
-    base_scale=float(image.get('scaleX','1'))
-    angle=f'({mirror})*({heading})'
-    scene.bind(image,'_roadBend',15,scene.formula(
-        image.get('name')+' curve heading',angle))
-    scene.bind(image,'_roadBend',16,scene.formula(
-        image.get('name')+' heading foreshortening',
-        f'{base_scale}*(1-.5*pow(({angle}),2))'))
-    # Compensate rotation about the image center so its ground contact pivot
-    # remains stationary. The same transform is used for the attached shadow.
-    px,py=pivot
-    for key,base,expression in (
-        (13,float(image.get('x','0')),f'{px}*.5*pow(({angle}),2)+{py}*({angle})'),
-        (14,float(image.get('y','0')),f'{py}*.5*pow(({angle}),2)-{px}*({angle})')):
-        scene.bind(image,'_roadBend',key,scene.formula(
-            image.get('name')+f' ground pivot compensation {key}',f'{base}+({expression})'))
 
 
-def project(x, z):
-    return 400+FOCAL*x/z, HORIZON+DEPTH_SCALE/z
+def adjacent_lane_x(side):
+    return 400+side*1.05*lane_width(ADJACENT_MID_Y)
+
+
+def fade_road_paint(scene,paint,color,light):
+    """All paint shares a stationary, screen-space fade at both clip planes."""
+    paint.remove(paint.find('SolidColor'))
+    gradient=scene.el(paint,'LinearGradient',startX=0,startY=Y_TOP,endX=0,endY=Y_BOTTOM)
+    # Sample smoothstep so the fades ease into and out of the solid middle.
+    for start,span in ((0,.25),(1,-.12)):
+        steps=range(5) if span>0 else range(4,-1,-1)
+        for step in steps:
+            t=step/4
+            alpha=round(255*t*t*(3-2*t))
+            stop=scene.el(gradient,'GradientStop',position=start+span*t,
+                          colorValue=f'{alpha:02X}'+color[2:])
+            if light:
+                scene.theme_color(stop,color,light)
+
+
+def solid_outer_boundary(scene,parent,side,lane,color):
+    """A tapered strip with a top edge that reveals upward on occupancy."""
+    span=Y_BOTTOM-Y_TOP
+    slope=(boundary_x(lane,Y_BOTTOM)-boundary_x(lane,Y_TOP))/span
+    # Convert perpendicular stroke width to horizontal strip width.
+    edge_scale=hypot(1,slope)/2
+    edges=[[(boundary_x(lane,y)+edge*stroke_width(y,OUTER_STROKE)*edge_scale,y)
+            for y in (Y_TOP,Y_BOTTOM)] for edge in (-1,1)]
+    vertices=scene.polygon(parent,f'Projected solid outer {side}',
+                           edges[0]+edges[1][::-1],color)
+    fade_road_paint(scene,parent[-1].find('Fill'),color,'FF89969F')
+    for vertex in vertices:
+        vertex.set('radius','0')
+    reveal=f'_{side}BoundaryReveal'
+    for index,edge in ((0,edges[0]),(3,edges[1])):
+        vertex=vertices[index]
+        top_x,bottom_x=edge[0][0],edge[1][0]
+        scene.bind(vertex,reveal,24,scene.formula(
+            f'{side} solid outer edge {index} reveal X',f'{bottom_x}+({top_x-bottom_x})*input'))
+        scene.bind(vertex,reveal,25,scene.formula(
+            'Solid outer boundary reveal Y',f'{Y_BOTTOM}-{span}*input'))
 
 def radial_contact(scene,parent,x,y,w,h,color,light=None):
     shape=scene.el(parent,'Shape',name='Soft radial ground contact',x=x,y=y,
@@ -143,13 +112,40 @@ def stabilize_blind_spots(document):
 
 def apply_projection(scene, document):
     stabilize_blind_spots(document)
+    # Let the road fade into the clear space above the footer without moving it.
+    region=document.find(".//LayoutComponent[@name='Driving region 80 percent']")
+    region.set('clip','false')
+    native=document.find(".//Node[@name='Native 800 pixel scene']")
+    # Place stop/departure cues outside the approved chase sprite's silhouette.
+    # The old forward cue sat at the horizon; reverse was hidden under the car.
+    for label,y in (('Forward',200.0),('Reverse',CONTACT_Y+22)):
+        cue=native.find(f"Node[@name='{label} stopped direction']")
+        cue.set('y',str(y))
+        if label=='Reverse':
+            arrow=cue.find('Node/Shape')
+            arrow.set('scaleX','0.9')
+            arrow.set('scaleY','0.9')
+            # Keep the upper clearance and fit the tip inside the driving clip.
+            top=min(float(v.get('y')) for v in arrow.findall('PointsPath/StraightVertex'))
+            arrow.set('y',str(.1*top))
     road=document.find("Artboard[@name='Road motion']")
+    road.set('height',str(Y_BOTTOM))
     for node in list(road.findall('Node')):
         if 'lanes' in node.get('name','').lower():
             road.remove(node)
     from road_projection_cache import (ROWS,add_projection_cache,
-                                       projected_corner_expressions,sample_name)
+                                       projected_dash_x,dash_stroke_expression,dash_opacity_expression,sample_name)
     add_projection_cache(scene,road)
+
+    for side in ('left','right'):
+        reveal=scene.node(road,side+' outer boundary reveal clock')
+        timing=scene.ident()
+        scene.el(scene.document,'DataConverterInterpolator',id=timing,
+                 name=side+' outer boundary reveal timing',duration=.45,
+                 interpolationType='linear')
+        scene.bind(reveal,side+'BlindSpot',13,scene.chain(side+' boundary reveal target',
+                   scene.formula(side+' boundary reveal occupancy',FORMULAS[side+' Occupied']),timing))
+        scene.bind(reveal,'_'+side+'BoundaryReveal',13).set('direction','true')
 
     # First siblings draw on top: warnings, assist blue, then neutral theme.
     styles=(('left warning','FFE02020',-1),('right warning','FFE02020',1),
@@ -164,107 +160,106 @@ def apply_projection(scene, document):
                           'Projected '+side_name+' warning visibility')
         elif label=='Assist':
             scene.bind(group,'adasOn',18,'2:3')
+        elif label=='Neutral':
+            scene.opacity(group,'adasOn','1-input','Neutral road without assist')
         for side in ((warning_side,) if warning_side else (-1,1)):
-            boundary=3 if label=='Outer corridor' else 1
-            lane_parent=group
+            side_name='left' if side<0 else 'right'
             if label=='Outer corridor':
-                side_name='left' if side<0 else 'right'
                 lane_parent=scene.node(group,side_name+' occupied outer boundary')
                 scene.opacity(lane_parent,side_name+'BlindSpot',
                               FORMULAS[side_name+' Occupied'],
                               side_name+' outer boundary occupancy')
+                solid_outer_boundary(scene,lane_parent,side_name,side*1.5,color)
+                continue
+            lane=side*.5
+            light='FF687780' if label=='Neutral' else None
             for row in range(ROWS):
-                # Translate painted ground strips in metres, then project every
-                # corner. Clamp only at clip planes; no linear screen-space lerp.
-                base=NEAR_Z+row*CYCLE_LENGTH
-                corners=((-.5,0),(-.5,1),(.5,1),(.5,0))
-                initial=[]
-                expressions=[]
-                for lateral,endpoint in corners:
-                    x_world=side*LANE_WIDTH/2*boundary+lateral*PAINT_WIDTH
-                    z0=min(FAR_Z,max(NEAR_Z,base+endpoint*PAINT_LENGTH))
-                    initial.append(project(x_world,z0))
-                    expressions.append(projected_corner_expressions(row,endpoint,x_world))
-                light='FFB9C1C7' if label=='Outer corridor' else 'FFECF0F1' if label=='Neutral' else None
-                vertices=scene.polygon(lane_parent,f'Projected {label} {side} dash {row}',
-                                       initial,color,light=light)
-                for i,(vertex,(x,y)) in enumerate(zip(vertices,expressions)):
+                ys=[dash_y(row,end) for end in (0,1)]
+                initial=[(boundary_x(lane,y),y) for y in ys]
+                vertices=scene.polygon(group,f'Projected {label} {side} dash {row}',
+                                       initial,color,stroke=stroke_width(sum(ys)/2,INNER_STROKE),closed=False)
+                stroke=group[-1].find('Stroke')
+                stroke.set('id',scene.ident())
+                fade_road_paint(scene,stroke,color,light)
+                near=sample_name(row,1)
+                scene.bind(stroke,near,47,scene.formula(
+                           f'Projected inner dash {row} stroke',dash_stroke_expression(row,INNER_STROKE)))
+                opacity=dash_opacity_expression(row)
+                if not warning_side:
+                    # Only one paint style contributes to the fade. Otherwise
+                    # the blue and grey strokes show through a red warning.
+                    opacity=(f'({opacity})*(1-min(1,max(0,{side_name}BlindSpot))*'
+                             f'min(1,max(0,{side_name}Blinker)))')
+                scene.bind(group[-1],near,18,scene.formula(
+                           f'{label} {side_name} dash {row} opacity',opacity))
+                for endpoint,vertex in enumerate(vertices):
                     vertex.set('radius','0')
-                    for key,expression in ((24,x),(25,y)):
-                        scene.bind(vertex,sample_name(row,corners[i][1],'Depth'),key,scene.formula(
-                            f'Projected boundary {boundary} {side} {row} corner {i} coordinate {key}',expression))
+                    sample=sample_name(row,endpoint)
+                    scene.bind(vertex,sample,24,scene.formula(
+                        f'Projected inner boundary {side} X',projected_dash_x(lane)))
+                    scene.bind(vertex,sample,25)
 
     native=document.find(".//Node[@name='Native 800 pixel scene']")
-    # Replace the legacy screen-space steering translation, including the nested
-    # road offset, so every surface uses one projected ground path exactly once.
-    for name,tag in (('left blind spot','Node'),('right blind spot','Node'),
-                     ('Speed driven road','NestedArtboard')):
-        target=native.find(f"{tag}[@name='{name}']")
-        for binding in list(target.findall("DataBindContext[@propertyKey='13']")):
-            target.remove(binding)
-    # One world-space lane center and depth control each car's X, tire Y and
-    # size. Anchor to the actual opaque tire baseline, not the PNG canvas edge.
-    # Measurements baked from the approved RGBA sprite (alpha >= 128).
-    # Keep builds stdlib-only; asset checksums lock these silhouette metrics.
-    body_width = 199
+    # Register the silhouette at the shared tire depth and position it by its visual center.
+    body_width = 150
     density = 2.0
-    foot = 67.0
-    scale=(FOCAL*ADJACENT_WORLD_WIDTH/ADJACENT_Z)/body_width
-    wheel_contacts = [(-80.41935483870968, 61.0), (47.44736842105263, 67.0), (85.83333333333334, 25.0)]
-    rear_x=sum(x for x,y in wheel_contacts[:2])/2
-    rear_y=sum(y for x,y in wheel_contacts[:2])/2
+    foot = ADJACENT_SPRITE_FOOT
+    scale=ADJACENT_SCALE
+    rear_x,rear_y=ADJACENT_REAR_X,foot
+    wheel_contacts = [(rear_x-59.5,foot),(rear_x+59.5,foot)]
     for side,sign in (('left',-1),('right',1)):
-        target,contact_y=project(sign*ADJACENT_LATERAL_OFFSET,ADJACENT_Z)
+        target,contact_y=adjacent_lane_x(sign),ADJACENT_CONTACT_Y
         mirror=-sign
         car=native.find(f"Node[@name='{side} blind spot']")
         local=car.find(f".//Node[@name='{side} independent car motion']")
         images=list(local.findall('Image'))
         placement=scene.node(local,side+' projected lane placement',
-                             target-float(car.get('x'))-mirror*rear_x*scale,
+                             target-float(car.get('x'))-mirror*ADJACENT_BODY_CENTER_X*scale,
                              contact_y-foot*scale-float(car.get('y')),
                              scaleX=mirror*scale,scaleY=scale)
-        world_x,world_z=lane_frame_expressions(str(ADJACENT_Z),sign*ADJACENT_LATERAL_OFFSET,'input')
-        ratio=f'({ADJACENT_Z}/({world_z}))'
-        scene.bind(placement,'_roadBend',13,scene.formula(side+' curved lane anchor',
-                   f'400+{FOCAL}*({world_x})/({world_z})-{float(car.get("x"))}-{mirror*rear_x*scale}*{ratio}'))
-        scene.bind(placement,'_roadBend',14,scene.formula(side+' curved lane contact depth',
-                   f'{HORIZON}+{DEPTH_SCALE}/({world_z})-{foot*scale}*{ratio}-{float(car.get("y"))}'))
-        for key,factor in ((16,mirror*scale),(17,scale)):
-            scene.bind(placement,'_roadBend',key,scene.formula(side+f' curved lane scale {key}',f'{factor}*{ratio}'))
-        heading=lane_heading_expression(ADJACENT_Z,sign*ADJACENT_LATERAL_OFFSET)
         for image in images:
             local.remove(image)
             # Left is viewed from rear-right; right shows its mirrored inner
             # left flank. No roll/flat-image rotation that implies lane crossing.
             image.set('scaleX','1')
             image.set('rotation','0')
-            heading_pose(scene,image,234,280,scale,heading,mirror,pivot=(rear_x,foot))
+            if image.get('name')==side+' grey vehicle':
+                # A warning replaces the neutral artwork, so independent
+                # raster silhouettes cannot show through each other's edges.
+                scene.opacity(image,side+'Blinker',f"1-({FORMULAS[side+' Warning']})",
+                              side+' neutral only outside warning')
             placement.append(image)
         shadow=scene.node(placement,side+' attached tire and chassis occlusion')
-        heading_pose(scene,shadow,234,280,scale,heading,mirror,pivot=(rear_x,foot))
         patches=[(x,y+.2*density,9*density,3.5*density,'D0000000',None) for x,y in wheel_contacts]
         patches.extend(((rear_x,rear_y,body_width*.88,6*density,'90000000',None),
                         (rear_x,rear_y+.5*density,body_width*1.08,10*density,'90343A40','90000000')))
         for x,y,w,h,color,light in patches:
             radial_contact(scene,shadow,x,y,w,h,color,light)
         assert contact_y>CONTACT_Y
-        assert FOCAL*ADJACENT_WORLD_WIDTH/ADJACENT_Z>109
     ego=native.find("Image[@name='Driving ego vehicle']")
     ego.set('x','400')
     ego.set('y',str(EGO_CHASE_Y))
-    ego.set('scaleX',str(EGO_CHASE_SCALE))
+    ego.set('scaleX',str(EGO_CHASE_SCALE*EGO_WIDTH_GAIN))
     ego.set('scaleY',str(EGO_CHASE_SCALE))
-    ego_heading=lane_heading_expression(CONTACT_Z,0)
-    heading_pose(scene,ego,1312,1199,EGO_CHASE_SCALE,ego_heading,pivot=(0,CONTACT_Y-EGO_CHASE_Y))
     ground=scene.node(native,'Driving tire and chassis contact',400,EGO_CHASE_Y)
-    heading_pose(scene,ground,109,124,1,ego_heading,pivot=(0,CONTACT_Y-EGO_CHASE_Y))
     scene.opacity(ground,'gear',f'1-({PARK})','Driving contact shadow visible')
     native.remove(ground)
     native.insert(list(native).index(ego)+1,ground)
     # Theme the ambient receiving patch; contact occlusion is black in both
     # themes. The parent follows the ego vehicle's Park/Drive visibility.
-    for x,y,w,h,color,light in ((356,CONTACT_Y-.5,12,5,'D0000000',None),
-                                (444,CONTACT_Y-.5,12,5,'D0000000',None),
-                                (400,CONTACT_Y,96,10,'98000000',None),
-                                (400,CONTACT_Y+2,118,18,'90343A40','90000000')):
-        radial_contact(scene,ground,x-400,y-EGO_CHASE_Y,w,h,color,light)
+    tires=(356,444)
+    shadow_scale=1
+    if scene.assets['ego'].endswith('/'+REFERENCE_EGO_FILE):
+        # Measured from the registered rear sprite: opaque width 745 px,
+        # rear tire centers at x=360 and 952 on its 1312 px canvas.
+        tires=tuple(400+(x-656)*EGO_CHASE_SCALE for x in (360,952))
+        shadow_scale=745/946
+    patches=[(x,CONTACT_Y-.5,12*shadow_scale,5,'D0000000',None) for x in tires]
+    patches.extend(((400,CONTACT_Y,96*shadow_scale,10,'98000000',None),
+                    (400,CONTACT_Y+2,118*shadow_scale,18,'90343A40','90000000')))
+    for x,y,w,h,color,light in patches:
+        radial_contact(scene,ground,(x-400)*EGO_WIDTH_GAIN,y-EGO_CHASE_Y,
+                       w*EGO_WIDTH_GAIN,h,color,light)
+    road_layer=native.find("NestedArtboard[@name='Speed driven road']")
+    native.remove(road_layer)
+    native.append(road_layer)

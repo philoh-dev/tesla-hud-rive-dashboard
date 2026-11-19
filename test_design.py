@@ -5,8 +5,7 @@ import hashlib
 import json
 import xml.etree.ElementTree as ET
 
-from generate import (ASSETS, ROOT, Scene, ROAD_RATE, ROAD_BEND, ROAD_BEND_ANCHOR,
-                      ROAD_BEND_PIXELS, ROAD_STEERING_SMOOTHING, PROPERTIES, IDS,
+from generate import (ASSETS, ROOT, Scene, ROAD_RATE, PROPERTIES, IDS,
                       VEHICLES, JUNIPER_VEHICLES, vehicle_assets, turn_signal_points, FORMULAS)
 
 
@@ -70,15 +69,16 @@ class NewhavenDesignTest(unittest.TestCase):
             self.assertGreater(float(placement.get('scaleY')),0)
             self.assertEqual(math.copysign(1,float(placement.get('scaleX'))),-1 if side=='right' else 1)
         ego=native.find("Node[@name='Driving ego vehicle view selector']")
-        from myj_projection import EGO_CHASE_Y, EGO_CHASE_SCALE, CONTACT_Y
+        from myj_projection import EGO_CHASE_Y, EGO_CHASE_SCALE, EGO_WIDTH_GAIN, CONTACT_Y
         self.assertEqual(float(ego.get('x')),400)
         self.assertAlmostEqual(float(ego.get('y')),EGO_CHASE_Y)
-        self.assertAlmostEqual(float(ego.get('scaleX')),EGO_CHASE_SCALE)
+        self.assertAlmostEqual(float(ego.get('scaleX')),EGO_CHASE_SCALE*EGO_WIDTH_GAIN)
+        self.assertAlmostEqual(float(ego.get('scaleY')),EGO_CHASE_SCALE)
         self.assertAlmostEqual(float(ego.get('y'))+(1003-599.5)*EGO_CHASE_SCALE,CONTACT_Y)
         assets=vehicle_assets(VEHICLES[0])
         for color in ('grey','red'):
             self.assertEqual(assets['left_'+color],assets['right_'+color])
-            self.assertIn('model-y-juniper-stealth-grey/blind-spot-',assets['left_'+color])
+            self.assertTrue(assets['left_'+color].endswith(f'/view-angles/{color}-rear-hood.png'))
 
     def test_juniper_variants_share_the_approved_scene(self):
         from juniper_variants import PROJECTED_JUNIPERS
@@ -89,12 +89,14 @@ class NewhavenDesignTest(unittest.TestCase):
                     asset.set('file',asset.get('name'))
             native=scene.find(".//Node[@name='Native 800 pixel scene']")
             native.remove(native.find("Node[@name='Park ground']"))
+            native.remove(native.find("Node[@name='Driving tire and chassis contact']"))
             return ET.tostring(scene)
         expected=template(VEHICLES[0])
         for vehicle in PROJECTED_JUNIPERS:
             with self.subTest(vehicle=vehicle):
                 self.assertEqual(template(vehicle),expected)
-                self.assertEqual(vehicle_assets(vehicle)['ego'],f'assets/vehicle/{vehicle}/drive-chase.png')
+                chase='drive-chase-reference.png' if vehicle==VEHICLES[0] else 'drive-chase.png'
+                self.assertEqual(vehicle_assets(vehicle)['ego'],f'assets/vehicle/{vehicle}/{chase}')
                 self.assertEqual(vehicle_assets(vehicle)['park'],f'assets/vehicle/{vehicle}/park.png')
 
     def test_unknown_vehicle_is_rejected(self):
@@ -349,13 +351,18 @@ class NewhavenDesignTest(unittest.TestCase):
         background=main.find('Fill/SolidColor')
         speed=main.find(".//Text[@name='Current speed']/TextStylePaint/Fill/SolidColor")
         self.assertEqual(background.get('colorValue'),'FF000000')
-        neutral=self.scene.findall(".//Node[@name='Neutral lanes']//SolidColor")
+        neutral=[c for c in self.scene.findall(".//Node[@name='Neutral lanes']//GradientStop")
+                 if c.get('colorValue').startswith('FF')]
+        self.assertTrue(neutral)
         face=main.find(".//Shape[@name='Sign face']/Fill/SolidColor")
         for color in (background,speed,face,*neutral):
             bindings=color.findall('DataBindContext')
             self.assertEqual({b.get('propertyKey') for b in bindings},{'118','136','210'})
             self.assertTrue(all(b.get('sourcePathIds')==f"1:1-{IDS['darkMode']}" for b in bindings))
-        for color in self.scene.findall(".//Node[@name='Assist lanes']//SolidColor"):
+        assist=[c for c in self.scene.findall(".//Node[@name='Assist lanes']//GradientStop")
+                if c.get('colorValue').startswith('FF')]
+        self.assertTrue(assist)
+        for color in assist:
             self.assertEqual(color.get('colorValue'),'FF0071FF')
             self.assertEqual(color.findall('DataBindContext'),[])
 
@@ -408,6 +415,28 @@ class NewhavenDesignTest(unittest.TestCase):
                 self.assertEqual([int(f.get('frame')) for f in frames],[0,24])
                 self.assertEqual(float(frames[-1].get('value')),end)
 
+    def test_departure_cues_clear_the_chase_vehicle(self):
+        from myj_projection import CONTACT_Y
+        forward=self.scene.find(".//Node[@name='Forward stopped direction']")
+        reverse=self.scene.find(".//Node[@name='Reverse stopped direction']")
+        self.assertEqual(float(forward.get('y')),200)
+        self.assertGreater(float(reverse.get('y')),CONTACT_Y+20)
+        for cue in (forward,reverse):
+            self.assertEqual(float(cue.get('x')),400)
+            self.assertIsNone(cue.find("DataBindContext[@propertyKey='13']"))
+
+    def test_battery_warning_color_uses_displayed_percentage_boundary(self):
+        from generate import BATTERY
+        for remaining,expected in ((0,0),(18.2,20),(18.96,21),(41.76,51)):
+            percent=eval(BATTERY,{'__builtins__':{}},dict(fullPackEnergy=79,
+                         energyBuffer=3,nominalEnergyRemaining=remaining,
+                         min=min,max=max,round=round,floor=math.floor))
+            self.assertEqual(percent,expected)
+            self.assertEqual(min(1,max(0,21-percent)),int(percent<=20))
+        for name in ('Battery charge','Phone battery charge'):
+            ink=self.scene.find(f".//Shape[@name='{name}']/Fill/SolidColor")
+            self.assertEqual({b.get('propertyKey') for b in ink}, {'118','136','210'})
+
     def test_static_vehicles_switch_directly_from_gear(self):
         for name,formula in (('Park front three-quarter vehicle','Park vehicle visible'),
                              ('Driving ego vehicle','Driving vehicle visible')):
@@ -456,68 +485,73 @@ class NewhavenDesignTest(unittest.TestCase):
         road=self.scene.find("Artboard[@name='Road motion']")
         animation=road.find('LinearAnimation')
         self.assertEqual(animation.get('fps'),'60')
-        self.assertEqual(len(road.findall('.//Shape')),128)
+        from road_projection_cache import ROWS
+        self.assertEqual(len(road.findall('.//Shape')),6*ROWS+2)
         clock=road.find("Node[@name='Road phase clock']")
         self.assertEqual(animation.find('KeyedObject').get('objectId'),clock.get('id'))
         keys=animation.findall("KeyedObject/KeyedProperty[@propertyKey='13']/KeyFrameDouble")
         self.assertEqual([(k.get('frame'),k.get('value')) for k in keys],[('0','0'),('60','1')])
         for stroke in road.iter('Stroke'):
             binding=stroke.find("DataBindContext[@propertyKey='47']")
-            self.assertEqual(binding.get('sourcePathIds'),f"1:1-{IDS['_roadPhase']}")
-        from myj_projection import HORIZON, FOCAL, DEPTH_SCALE, PAINT_LENGTH, FAR_Z
+            self.assertIsNotNone(binding)
+            self.assertEqual(stroke.get('cap'),'round')
+        from road_projection_cache import dash_y,Y_TOP,Y_BOTTOM
+        self.assertAlmostEqual(float(road.get('height')),Y_BOTTOM)
+        driving=self.scene.find(".//LayoutComponent[@name='Driving region 80 percent']")
+        self.assertEqual(driving.get('clip'),'false')
         for shape in road.iter('Shape'):
             vertices=shape.findall('PointsPath/StraightVertex')
-            self.assertEqual(len(vertices),4)
-            near,far=vertices[:2]
-            zn=DEPTH_SCALE/(float(near.get('y'))-HORIZON)
-            zf=DEPTH_SCALE/(float(far.get('y'))-HORIZON)
-            self.assertAlmostEqual(zf-zn,min(PAINT_LENGTH,FAR_Z-zn))
-            self.assertAlmostEqual((float(near.get('x'))-400)*zn/FOCAL,
-                                   (float(far.get('x'))-400)*zf/FOCAL)
+            if shape.find('Stroke') is None:
+                self.assertEqual(len(vertices),4)
+                self.assertEqual([float(v.get('y')) for v in vertices],[Y_TOP,Y_BOTTOM,Y_BOTTOM,Y_TOP])
+                gradient=shape.find('Fill/LinearGradient')
+            else:
+                self.assertEqual(len(vertices),2)
+                row=int(shape.get('name').split()[-1])
+                for end,vertex in enumerate(vertices):
+                    self.assertAlmostEqual(float(vertex.get('y')),dash_y(row,end))
+                gradient=shape.find('Stroke/LinearGradient')
+            self.assertEqual(float(gradient.get('startY')),Y_TOP)
+            self.assertEqual(float(gradient.get('endY')),Y_BOTTOM)
+            stops={float(stop.get('position')):stop.get('colorValue')[:2] for stop in gradient}
+            self.assertEqual([stops[t] for t in (0,.25,.88,1)],['00','FF','FF','00'])
 
-    def test_steering_has_signed_dead_zone_and_bounded_monotonic_curve(self):
-        self.assertEqual(PROPERTIES['egoSteeringAngle'],('Number',0))
-        self.assertEqual(PROPERTIES['_roadBend'],('Number',0))
-        def bend(angle):
-            return eval(ROAD_BEND,{'__builtins__':{}},dict(input=angle,min=min,max=max))
-        for angle in (-2,-1,0,1,2):
-            self.assertEqual(bend(angle),0)
-        for angle in (3,15,30,60,90,180,819):
-            self.assertGreater(bend(angle),0)
-            self.assertLessEqual(bend(angle),1)
-            self.assertEqual(bend(-angle),-bend(angle))
-        self.assertEqual(bend(90),bend(819))
-        self.assertEqual(sorted(bend(n) for n in range(-180,181)),
-                         [bend(n) for n in range(-180,181)])
-
-    def test_native_steering_smoothing_is_separate_from_road_travel(self):
+    def test_lane_boundaries_share_y_bindings_and_draw_behind_cars(self):
         road=self.scene.find("Artboard[@name='Road motion']")
-        steering=road.find("Node[@name='Smoothed road steering']")
-        bindings=steering.findall('DataBindContext')
-        self.assertEqual(bindings[0].get('sourcePathIds'),f"1:1-{IDS['egoSteeringAngle']}")
-        self.assertEqual(bindings[1].get('sourcePathIds'),f"1:1-{IDS['_roadBend']}")
-        self.assertEqual(bindings[1].get('direction'),'true')
-        smoothing=self.scene.find("DataConverterInterpolator[@name='Road steering smoothing']")
-        self.assertEqual(float(smoothing.get('duration')),ROAD_STEERING_SMOOTHING)
-        self.assertEqual(ROAD_STEERING_SMOOTHING,.12)
-        clock=road.find("Node[@name='Road phase clock']/DataBindContext")
-        self.assertEqual(clock.get('sourcePathIds'),f"1:1-{IDS['_roadPhase']}")
-        self.assertEqual(clock.get('direction'),'true')
+        groups=[road.find(f"Node[@name='{name} lanes']")
+                for name in ('Neutral','Assist','left warning','right warning')]
+        from road_projection_cache import ROWS
+        for row in range(ROWS):
+            shapes=[s for group in groups for s in group.findall('Shape') if s.get('name').endswith(f' {row}')]
+            self.assertEqual(len(shapes),6)
+            profiles=[tuple(b.get('sourcePathIds') for b in shape.findall(
+                "PointsPath/StraightVertex/DataBindContext[@propertyKey='25']")) for shape in shapes]
+            self.assertEqual(len(profiles[0]),2)
+            self.assertTrue(all(p==profiles[0] for p in profiles))
+        native=self.scene.find(".//Node[@name='Native 800 pixel scene']")
+        self.assertEqual(native[-1].get('name'),'Speed driven road')
 
-    def test_curved_lane_geometry_keeps_near_road_anchored(self):
+    def test_road_ignores_steering_but_retains_speed_phase(self):
+        self.assertEqual(IDS['egoSteeringAngle'],'1:38')
+        self.assertEqual(IDS['_roadPhase'],'1:39')
+        for scene in (self.scene,Scene(VEHICLES[1]).build()):
+            road=scene.find("Artboard[@name='Road motion']")
+            self.assertNotIn('_roadBend',ET.tostring(scene,encoding='unicode'))
+            self.assertFalse(any(b.get('sourcePathIds')==f"1:1-{IDS['egoSteeringAngle']}"
+                                 for b in road.iter('DataBindContext')))
+            clock=road.find("Node[@name='Road phase clock']/DataBindContext")
+            self.assertEqual(clock.get('sourcePathIds'),f"1:1-{IDS['_roadPhase']}")
+            self.assertEqual(clock.get('direction'),'true')
+
+    def test_road_vertices_follow_the_shared_projection(self):
         road=self.scene.find("Artboard[@name='Road motion']")
         for shape in road.iter('Shape'):
             vertices=shape.findall('PointsPath/StraightVertex')
-            self.assertEqual(len(vertices),4)
             for vertex in vertices:
                 self.assertEqual(vertex.get('radius'),'0')
-                self.assertEqual({b.get('propertyKey') for b in vertex.findall('DataBindContext')},
-                                 {'24','25'})
-        self.assertEqual(ROAD_BEND_ANCHOR,240)
-        for bend in (-1,0,1):
-            shifts=[ROAD_BEND_PIXELS*bend*max(0,1-y/ROAD_BEND_ANCHOR)**2
-                    for y in (0,120,240,300,384)]
-            self.assertEqual(shifts,[95*bend,23.75*bend,0,0,0])
+            bound=[{b.get('propertyKey') for b in v.findall('DataBindContext')} for v in vertices]
+            self.assertEqual(bound,[{'24','25'}]*2 if shape.find('Stroke') is not None else
+                             [{'24','25'},set(),set(),{'24','25'}])
 
     def test_rejected_motion_interpolation_is_not_shipped(self):
         motion = [a for a in self.scene.iter('ImageAsset') if '/motion/' in a.get('file','')]
@@ -525,9 +559,8 @@ class NewhavenDesignTest(unittest.TestCase):
 
     def test_projected_blind_spots_have_no_fabricated_relative_motion(self):
         main=self.scene.find("Artboard[@name='Newhaven']")
-        from myj_projection import ADJACENT_CONTACT_Y, CONTACT_Y, ADJACENT_LATERAL_OFFSET
+        from myj_projection import ADJACENT_CONTACT_Y, CONTACT_Y
         self.assertGreater(ADJACENT_CONTACT_Y, CONTACT_Y)
-        self.assertEqual(ADJACENT_LATERAL_OFFSET,3.2)
         for side in ('left','right'):
             self.assertIsNone(main.find(f"StateMachine/StateMachineLayer[@name='{side} independent car motion']"))
             arrival=main.find(f".//Node[@name='{side} blind spot arrival']")
@@ -544,7 +577,11 @@ class NewhavenDesignTest(unittest.TestCase):
         road=self.scene.find("Artboard[@name='Road motion']")
         for side in ('left','right'):
             boundary=road.find(f".//Node[@name='{side} occupied outer boundary']")
-            self.assertEqual(len(boundary.findall('Shape')),16)
+            self.assertEqual(len(boundary.findall('Shape')),1)
+            vertices=boundary.findall('Shape/PointsPath/StraightVertex')
+            bindings=[b for vertex in vertices for b in vertex.findall('DataBindContext')]
+            self.assertEqual({b.get('sourcePathIds') for b in bindings},
+                             {f"1:1-{IDS['_'+side+'BoundaryReveal']}"})
             binding=boundary.find("DataBindContext[@propertyKey='18']")
             self.assertEqual(binding.get('sourcePathIds'),f"1:1-{IDS[side+'BlindSpot']}")
             expression=FORMULAS[side+' Occupied']
@@ -555,50 +592,36 @@ class NewhavenDesignTest(unittest.TestCase):
                 values.update({side+'BlindSpot':occupied,side+'Blinker':blinker})
                 self.assertEqual(eval(expression,{'__builtins__':{}},values),expected)
 
-    def test_adjacent_rear_contacts_and_inner_flanks_are_mirrored_about_vanishing_point(self):
-        from myj_projection import FOCAL, LANE_WIDTH, CONTACT_Z, ADJACENT_LATERAL_OFFSET, ADJACENT_Z
-        self.assertAlmostEqual(FOCAL*LANE_WIDTH/CONTACT_Z/109,1.7)
+    def test_adjacent_body_centers_are_mirrored_in_their_lanes(self):
+        from myj_projection import (ADJACENT_CONTACT_Y,ADJACENT_MID_Y,ADJACENT_SPRITE_FOOT,
+                                    ADJACENT_BODY_CENTER_X,ADJACENT_BODY_HEIGHT)
+        from road_projection_cache import lane_width
         native=self.scene.find(".//Node[@name='Native 800 pixel scene']")
-        rear_x=(-80.41935483870968+47.44736842105263)/2
-        contacts=[]
+        centers=[]
         for side,sign in (('left',-1),('right',1)):
             car=native.find(f"Node[@name='{side} blind spot']")
             placement=car.find(f".//Node[@name='{side} projected lane placement']")
             scale=float(placement.get('scaleX'))
-            contact=float(car.get('x'))+float(placement.get('x'))+rear_x*scale
-            self.assertAlmostEqual(contact,400+sign*FOCAL*ADJACENT_LATERAL_OFFSET/ADJACENT_Z)
-            contacts.append(contact)
+            center=float(car.get('x'))+float(placement.get('x'))+ADJACENT_BODY_CENTER_X*scale
+            self.assertAlmostEqual(center,400+sign*1.05*lane_width(ADJACENT_MID_Y))
+            scale_y=float(placement.get('scaleY'))
+            self.assertEqual(abs(scale),scale_y)
+            self.assertEqual(float(placement.get('rotation','0')),0)
+            y=float(car.get('y'))+float(placement.get('y'))+ADJACENT_SPRITE_FOOT*scale_y
+            self.assertAlmostEqual(y,ADJACENT_CONTACT_Y)
+            self.assertAlmostEqual(ADJACENT_BODY_HEIGHT*scale_y,89.5)
+            centers.append(center)
             self.assertEqual(math.copysign(1,scale),-sign)
             self.assertEqual(float(placement.find('Node').get('scaleX','1')),1)
-        self.assertAlmostEqual(sum(contacts),800)
+        self.assertAlmostEqual(sum(centers),800)
 
-    def test_ground_curvature_is_continuous_and_moves_the_distant_vanishing_point(self):
-        from myj_projection import (ground_curve,ground_curve_expression,CONTACT_Z,FOCAL,
-                                    CURVE_HEADING,CURVE_ACCELERATION,CURVE_TRANSITION)
-        limit=FOCAL*(CURVE_HEADING+.5*CURVE_ACCELERATION*CURVE_TRANSITION)
-        self.assertGreater(limit,0)
-        for bend in (-1,-.5,0,.5,1):
-            self.assertEqual(ground_curve(CONTACT_Z,bend),0)
-            for z in (6,CONTACT_Z,30,CONTACT_Z+CURVE_TRANSITION,186,1e8):
-                expression=ground_curve_expression(str(z),'input')
-                self.assertAlmostEqual(eval(expression,{'__builtins__':{}},
-                                            dict(input=bend,min=min,max=max,pow=pow)),
-                                       ground_curve(z,bend))
-                self.assertAlmostEqual(ground_curve(z,-bend),-ground_curve(z,bend))
-            join=CONTACT_Z+CURVE_TRANSITION
-            eps=1e-5
-            before=(ground_curve(join,bend)-ground_curve(join-eps,bend))/eps
-            after=(ground_curve(join+eps,bend)-ground_curve(join,bend))/eps
-            self.assertAlmostEqual(before,after,places=7)
-            self.assertAlmostEqual(FOCAL*ground_curve(1e8,bend)/1e8,bend*limit,places=3)
-
-    def test_curved_vehicle_anchors_replace_legacy_screen_translation(self):
+    def test_vehicle_anchors_do_not_shift_with_steering(self):
         native=self.scene.find(".//Node[@name='Native 800 pixel scene']")
         for side in ('left','right'):
             car=native.find(f"Node[@name='{side} blind spot']")
             self.assertIsNone(car.find("DataBindContext[@propertyKey='13']"))
             placement=car.find(f".//Node[@name='{side} projected lane placement']")
-            self.assertIsNotNone(placement.find("DataBindContext[@propertyKey='13']"))
+            self.assertIsNone(placement.find("DataBindContext[@propertyKey='13']"))
             for image in car.iter('Image'):
                 self.assertIsNone(image.find("DataBindContext[@propertyKey='15']"))
                 self.assertEqual(image.get('rotation'),'0')
@@ -609,18 +632,12 @@ class NewhavenDesignTest(unittest.TestCase):
         for image in ego.findall('Solo/Image'):
             self.assertIsNone(image.find("DataBindContext[@propertyKey='15']"))
 
-    def test_vehicle_shadows_share_heading_and_adjacent_lane_radii_are_mirrored(self):
-        from myj_projection import lane_frame_expressions,ADJACENT_Z,ADJACENT_LATERAL_OFFSET
-        def evaluate(expression,bend):
-            return eval(expression,{'__builtins__':{}},
-                        dict(input=bend,min=min,max=max,pow=pow,sqrt=math.sqrt))
-        left=lane_frame_expressions(str(ADJACENT_Z),-ADJACENT_LATERAL_OFFSET,'input')
-        right=lane_frame_expressions(str(ADJACENT_Z),ADJACENT_LATERAL_OFFSET,'input')
-        for bend in (-1,-.5,0,.5,1):
-            self.assertAlmostEqual(evaluate(left[0],bend),-evaluate(right[0],-bend))
-            self.assertAlmostEqual(evaluate(left[1],bend),evaluate(right[1],-bend))
-            self.assertGreater(evaluate(left[1],bend),0)
-        self.assertNotEqual(evaluate(left[1],1),evaluate(right[1],1))
+    def test_vehicle_shadows_and_lane_centers_stay_mirrored(self):
+        from myj_projection import adjacent_lane_x,ADJACENT_MID_Y
+        from road_projection_cache import lane_width
+        self.assertAlmostEqual(adjacent_lane_x(-1)+adjacent_lane_x(1),800)
+        self.assertAlmostEqual(adjacent_lane_x(1)-adjacent_lane_x(-1),
+                               2*1.05*lane_width(ADJACENT_MID_Y))
         native=self.scene.find(".//Node[@name='Native 800 pixel scene']")
         shadows=[n for n in native.iter('Node') if n.get('name')=='Driving tire and chassis contact'
                  or 'attached tire and chassis occlusion' in n.get('name','')]
@@ -629,7 +646,7 @@ class NewhavenDesignTest(unittest.TestCase):
             self.assertEqual(float(shadow.get('rotation','0')),0)
             self.assertIsNone(shadow.find("DataBindContext[@propertyKey='15']"))
         selectors=[n for n in native.iter('Node') if n.get('name','').endswith(' view selector')]
-        self.assertEqual(len(selectors),5)
+        self.assertEqual(len(selectors),1)
         for selector in selectors:
             images=selector.findall('Solo/Image')
             self.assertEqual(len(images),3)
@@ -643,7 +660,7 @@ class NewhavenDesignTest(unittest.TestCase):
         self.assertLess(float(positive.get('scaleX')),0)
         self.assertGreater(float(negative.get('scaleX')),0)
         from vehicle_angles import EGO_BODY_HEIGHT,ASSET_DIR
-        geometry=json.loads((ROOT/ASSET_DIR/'geometry.json').read_text())['ego']
+        geometry=json.loads((ROOT/ASSET_DIR/'geometry.json').read_text())['ego_reference']
         (_,height),box,_=geometry
         self.assertEqual(EGO_BODY_HEIGHT,875)
         for image in (positive,negative):
@@ -652,38 +669,6 @@ class NewhavenDesignTest(unittest.TestCase):
             self.assertAlmostEqual(float(image.get('y'))+(box[3]-1-height/2)*scale,403.5)
             self.assertAlmostEqual(abs(float(image.get('scaleX'))),scale)
 
-
-    def test_horizon_tracks_turn_direction_without_a_far_field_trajectory_switch(self):
-        from myj_projection import (ground_curve,ground_slope_expression,vanishing_point_x,
-                                    CONTACT_Z,FOCAL,CURVE_TRANSITION)
-        for bend in (-1,-.5,.5,1):
-            self.assertGreater((vanishing_point_x(bend)-400)*bend,0)
-            samples=[CONTACT_Z+i*2 for i in range(300)]
-            signed=[FOCAL*ground_curve(z,bend)/z*bend for z in samples]
-            self.assertEqual(signed,sorted(signed))
-            self.assertTrue(all(x<=(vanishing_point_x(bend)-400)*bend for x in signed))
-            for z in (6,CONTACT_Z,CONTACT_Z+CURVE_TRANSITION,186,600):
-                eps=1e-4
-                derivative=(ground_curve(z+eps,bend)-ground_curve(z-eps,bend))/(2*eps)
-                analytic=eval(ground_slope_expression(str(z),'input'),
-                              {'__builtins__':{}},dict(input=bend,max=max,pow=pow))
-                self.assertAlmostEqual(derivative,analytic,places=6)
-            join=CONTACT_Z+CURVE_TRANSITION
-            def curvature(z):
-                h=.01
-                return (ground_curve(z+h,bend)-2*ground_curve(z,bend)+ground_curve(z-h,bend))/(h*h)
-            self.assertAlmostEqual(curvature(join-.01),curvature(join+.01),places=6)
-
-    def test_amplified_curve_has_twenty_percent_horizon_range_and_five_degree_ego_heading(self):
-        from myj_projection import (vanishing_point_x,lane_heading_expression,CONTACT_Z,
-                                    CURVE_ACCELERATION,MAX_VEHICLE_HEADING)
-        self.assertEqual(CURVE_ACCELERATION,.0024)
-        for bend in (-1,0,1):
-            self.assertAlmostEqual(vanishing_point_x(bend),400+160*bend)
-            expression=lane_heading_expression(CONTACT_Z,0)
-            heading=eval(expression,{'__builtins__':{}},dict(input=bend,min=min,max=max,pow=pow))
-            self.assertAlmostEqual(math.degrees(heading),5*bend)
-            self.assertLessEqual(abs(heading),MAX_VEHICLE_HEADING)
 
     def test_blind_spot_cars_have_no_road_phase_vibration(self):
         native=self.scene.find(".//Node[@name='Native 800 pixel scene']")
@@ -694,20 +679,35 @@ class NewhavenDesignTest(unittest.TestCase):
             self.assertIsNone(native.find(f".//Node[@name='{side} road vibration']"))
             placement=native.find(f".//Node[@name='{side} projected lane placement']")
             for color in ('red','grey'):
-                selector=placement.find(f"Node[@name='{side} {color} vehicle view selector']")
-                self.assertIsNotNone(selector)
-                self.assertIsNone(selector.find("DataBindContext[@propertyKey='14']"))
+                sprite=placement.find(f"Image[@name='{side} {color} vehicle']")
+                self.assertIsNotNone(sprite)
+                self.assertIsNone(sprite.find("DataBindContext[@propertyKey='14']"))
             car=native.find(f"Node[@name='{side} blind spot']")
             self.assertFalse(any(b.get('sourcePathIds')==f"1:1-{IDS['_roadPhase']}" for b in car.iter('DataBindContext')))
+
+    def test_outer_boundary_reveal_advances_from_foreground_to_horizon(self):
+        from road_projection_cache import Y_TOP,Y_BOTTOM
+        reveal=self.scene.find("DataConverterFormula[@name='Solid outer boundary reveal Y']")
+        constants=[float(token.get('operationValue')) for token in reveal.iter('FormulaTokenValue')]
+        self.assertEqual(constants,[Y_BOTTOM,Y_BOTTOM-Y_TOP])
+        for side in ('left','right'):
+            clock=self.scene.find(f".//Node[@name='{side} outer boundary reveal clock']")
+            self.assertEqual(clock[-1].get('sourcePathIds'),f"1:1-{IDS['_'+side+'BoundaryReveal']}")
+            self.assertEqual(clock[-1].get('direction'),'true')
+            timing=self.scene.find(f"DataConverterInterpolator[@name='{side} outer boundary reveal timing']")
+            self.assertEqual(float(timing.get('duration')),.45)
+            boundary=self.scene.find(f".//Node[@name='{side} occupied outer boundary']")
+            bindings=boundary.findall("Shape/PointsPath/StraightVertex/DataBindContext[@propertyKey='25']")
+            self.assertEqual([b.get('converterId') for b in bindings],[reveal.get('id')]*2)
 
     def test_pose_selection_is_exclusive_above_50_degrees_with_zero_crossfade(self):
         from vehicle_angles import select_pose
         main=self.scene.find("Artboard[@name='Newhaven']")
         solos=[s for s in main.iter('Solo') if s.get('name','').endswith(' exclusive poses')]
-        self.assertEqual(len(solos),5)
+        self.assertEqual(len(solos),1)
         layers=[l for l in main.findall('StateMachine/StateMachineLayer')
                 if l.get('name','').endswith(' exclusive pose')]
-        self.assertEqual(len(layers),5)
+        self.assertEqual(len(layers),1)
         animations={a.get('id'):a for a in main.findall('LinearAnimation')}
         operators={'greaterThanOrEqual':lambda x,y:x>=y,'greaterThan':lambda x,y:x>y,
                    'lessThanOrEqual':lambda x,y:x<=y,'lessThan':lambda x,y:x<y}
@@ -738,6 +738,18 @@ class NewhavenDesignTest(unittest.TestCase):
         for bend,expected in ((49,0),(50,0),(50.001,1),(60,1),(50,0),(-50,0),(-50.001,-1),(-60,-1),(-50,0),(90,1),(-90,-1)):
             pose=select_pose(pose,bend)
             self.assertEqual(pose,expected)
+
+    def test_blind_spots_use_fixed_mirrored_inward_sprites(self):
+        assets={a.get('id'):a.get('file') for a in self.scene.findall('ImageAsset')}
+        for side,mirror in (('left',1),('right',-1)):
+            placement=self.scene.find(f".//Node[@name='{side} projected lane placement']")
+            self.assertEqual(math.copysign(1,float(placement.get('scaleX'))),mirror)
+            self.assertIsNone(placement.find('.//Solo'))
+            for color in ('grey','red'):
+                sprite=placement.find(f"Image[@name='{side} {color} vehicle']")
+                self.assertTrue(assets[sprite.get('assetId')].endswith(f'/view-angles/{color}-rear-hood.png'))
+                self.assertIsNotNone(sprite.find("DataBindContext[@propertyKey='18']"))
+                self.assertEqual(float(sprite.get('rotation','0')),0)
 
 
 if __name__ == '__main__':

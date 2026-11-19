@@ -26,11 +26,14 @@ def main():
     try:
         targets=(UNIVERSAL_TARGET,) if args.universal else (args.vehicle,) if args.vehicle else (*VEHICLES,UNIVERSAL_TARGET)
         for vehicle in targets:
-            if vehicle==UNIVERSAL_TARGET:
-                generate_universal()
+            if vehicle==DEFAULT_VEHICLE:
+                project = ROOT / 'designs' / vehicle
             else:
-                generate(vehicle)
-            project = prepare_export()
+                if vehicle==UNIVERSAL_TARGET:
+                    generate_universal()
+                else:
+                    generate(vehicle)
+                project = prepare_export()
             subprocess.run([cli, str(project), '--verify'], check=True)
             subprocess.run([cli, str(project), '--once'], check=True)
             result = project / 'build' / 'thud_dashboard.riv'

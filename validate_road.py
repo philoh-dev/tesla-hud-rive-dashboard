@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 
 from PIL import Image, ImageChops, ImageStat
 from generate import ROOT, Scene, IDS
+from road_projection_cache import Y_BOTTOM,boundary_x
 
 
 def main():
@@ -41,21 +42,27 @@ def main():
             f'--advance={frames}'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
         if result.returncode:
             raise RuntimeError(result.stdout)
-        # Isolate one lane boundary; the center now contains the stopped arrow.
-        return Image.open(path).convert('RGB').crop((700,0,825,350))
+        return Image.open(path).convert('RGB')
 
-    def error(a,b):
-        return sum(ImageStat.Stat(ImageChops.difference(a,b)).mean)/3
+    def error(a,b,box=(680,280,845,round(Y_BOTTOM*2.25))):
+        return sum(ImageStat.Stat(ImageChops.difference(a.crop(box),b.crop(box))).mean)/3
 
     stopped=capture('stopped-start',0,1)
     assert error(stopped,capture('stopped-later',0,30))==0, 'Road moves at zero speed'
     early=capture('moving-early',43.2,15)
     later=capture('moving-later',43.2,30)
-    assert error(early,later)>1, 'Road does not animate'
+    assert error(early,later)>.2, 'Road does not animate'
+    bottom=round(Y_BOTTOM*2.25)
+    # The deepest section only contains the foreground dash, so motion farther up
+    # the road cannot satisfy this check.
+    for lane in (-.5,.5):
+        x=round(boundary_x(lane,Y_BOTTOM)*2.25)
+        box=(x-22,bottom-48,x+22,bottom)
+        assert error(early,later,box)>1, 'Foreground dash stays fixed'
     assert error(later,capture('double-speed-half-time',86.4,15))<.2, 'Motion is not proportional to speed'
     assert error(later,capture('mph',43.2/1.609344,30,imperial=True))<.2, 'mph physical distance differs'
     assert error(stopped,capture('neutral',100,30,gear=3))<.2, 'Neutral advances the road'
-    print('Actual Rive road checks passed: zero speed, motion, proportional speed, mph and Neutral.')
+    print('Actual Rive road checks passed: foreground motion, zero speed, proportional speed, mph and Neutral.')
 
 
 if __name__=='__main__':

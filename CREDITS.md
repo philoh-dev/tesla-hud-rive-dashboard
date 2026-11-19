@@ -2,9 +2,16 @@
 
 Drive-camera update: current Drive PNGs were edited with the built-in image
 generator to follow the approved lower-camera Juniper reference while retaining
-each vehicle's identity and paint. Park artwork and shared blind-spot cars are
-unchanged. See [camera prompt specifications](assets/DRIVE-ANGLE.md). Historical
+each vehicle's identity and paint. Park artwork is unchanged. See
+[camera prompt specifications](assets/DRIVE-ANGLE.md). Historical
 per-vehicle provenance below still describes the original artwork inputs.
+
+The current Juniper blind-spot sprites are image-generated reconstructions
+guided by the user's photos of the grey car on the vehicle display. The active
+sprite shows the hood and front wheel from a raised rear-right view and has an
+all-red warning variant. The right side mirrors the sprite.
+The Stealth Grey ego car's higher rear view and matching steering pose were
+also generated from those photos, guided by the center car on the display.
 
 Model Y Stealth Grey vehicle PNGs are byte-for-byte copies of T Hud's existing, project-local
 generated artwork originally under the firmware's `assets/vehicles/prepared/`.

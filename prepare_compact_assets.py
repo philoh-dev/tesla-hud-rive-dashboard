@@ -8,6 +8,7 @@ import json
 from PIL import Image
 from fontTools import subset
 from fontTools.ttLib import TTFont
+from generate import REFERENCE_EGO_FILE, VEHICLE_ASSET_DIR
 
 ROOT = Path(__file__).resolve().parent
 
@@ -27,8 +28,9 @@ def main():
         sub.populate(unicodes=list(range(0x20, 0x100)) + list(range(0x2000, 0x2070)) + [0x2212, 0xFFFD])
         sub.subset(font)
         font.save(out / filename)
-    image = Image.open(ROOT / 'assets/vehicle/model-y-juniper-stealth-grey/drive-chase.png')
-    image.resize((640, 585), Image.Resampling.LANCZOS).save(out / 'drive-chase.png', optimize=True)
+    for name in ('drive-chase.png',REFERENCE_EGO_FILE):
+        image = Image.open(ROOT / VEHICLE_ASSET_DIR / name)
+        image.resize((640, 585), Image.Resampling.LANCZOS).save(out / name, optimize=True)
     manifest = {p.relative_to(out).as_posix(): {'bytes': p.stat().st_size, 'sha256': hashlib.sha256(p.read_bytes()).hexdigest()}
                 for p in sorted(out.rglob('*')) if p.suffix in ('.png', '.ttf')}
     (out / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
