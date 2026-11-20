@@ -33,13 +33,7 @@
     <ViewModelPropertyNumber name="_leftBoundaryReveal" id="1:44" />
     <ViewModelPropertyNumber name="_rightBoundaryReveal" id="1:45" />
     <ViewModelPropertyColor name="ambientLightingColor" id="1:46" />
-    <ViewModelPropertyString name="ambientLightingHex" id="1:47" />
-    <ViewModelPropertyNumber name="ambientLightingRed" id="1:48" />
-    <ViewModelPropertyNumber name="ambientLightingGreen" id="1:49" />
-    <ViewModelPropertyNumber name="ambientLightingBlue" id="1:50" />
     <ViewModelPropertyNumber name="ambientLightingBrightness" id="1:51" />
-    <ViewModelPropertyNumber name="ambientLightingEnableEffectRaw" id="1:52" />
-    <ViewModelPropertyNumber name="ambientLightingSectionMaskRaw" id="1:53" />
     <ViewModelPropertyBoolean name="ambientLightingAvailable" id="1:54" />
     <ViewModelPropertyNumber name="_laneSample0_0_Y" id="9:1000" />
     <ViewModelPropertyNumber name="_laneSample0_1_Y" id="9:1001" />
@@ -88,13 +82,7 @@
       <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="1:44" />
       <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="1:45" />
       <ViewModelInstanceColor propertyValue="FF000000" viewModelPropertyId="1:46" />
-      <ViewModelInstanceString propertyValue="" viewModelPropertyId="1:47" />
-      <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="1:48" />
-      <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="1:49" />
-      <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="1:50" />
       <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="1:51" />
-      <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="1:52" />
-      <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="1:53" />
       <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="1:54" />
       <ViewModelInstanceNumber propertyValue="67.2" viewModelPropertyId="9:1000" />
       <ViewModelInstanceNumber propertyValue="67.2" viewModelPropertyId="9:1001" />
@@ -204,8 +192,8 @@
                     <Image assetId="5:4" x="-7.0" y="-8.0" id="0:139" samplerFilter="bilinear" scaleX="1.0" rotation="0" scaleY="1.0">
                       <DataBindContext sourcePathIds="1:1-1:12" propertyKey="18" converterId="0:1534" />
                     </Image>
-                    <Node x="-7.0" y="0" id="0:1535">
-                      <Shape x="-62.0" y="67.4" scaleY="0.3888888888888889" id="0:1536" opacity=".42">
+                    <Node x="0" y="0" id="0:1535">
+                      <Shape x="-69" y="66" scaleY="0.3888888888888889" id="0:1536" opacity=".42">
                         <Ellipse width="18.0" height="18.0" />
                         <Fill>
                           <RadialGradient startX="0" startY="0" endX="9.0" endY="0">
@@ -215,7 +203,7 @@
                           </RadialGradient>
                         </Fill>
                       </Shape>
-                      <Shape x="44.0" y="67.4" scaleY="0.3888888888888889" id="0:1537" opacity=".42">
+                      <Shape x="37" y="66" scaleY="0.3888888888888889" id="0:1537" opacity=".42">
                         <Ellipse width="18.0" height="18.0" />
                         <Fill>
                           <RadialGradient startX="0" startY="0" endX="9.0" endY="0">
@@ -225,20 +213,20 @@
                           </RadialGradient>
                         </Fill>
                       </Shape>
-                      <Shape x="-9.0" y="67" scaleY="0.09090909090909091" id="0:1538">
-                        <Ellipse width="132.0" height="132.0" />
+                      <Shape x="-16" y="68" scaleY="0.10344827586206896" id="0:1538">
+                        <Ellipse width="116" height="116" />
                         <Fill>
-                          <RadialGradient startX="0" startY="0" endX="66.0" endY="0">
+                          <RadialGradient startX="0" startY="0" endX="58.0" endY="0">
                             <GradientStop position="0" colorValue="90000000" />
                             <GradientStop position="0.45" colorValue="5E000000" />
                             <GradientStop position="1" colorValue="00000000" />
                           </RadialGradient>
                         </Fill>
                       </Shape>
-                      <Shape x="-9.0" y="68.0" scaleY="0.12345679012345678" id="0:1539">
-                        <Ellipse width="162.0" height="162.0" />
+                      <Shape x="-16" y="69" scaleY="0.14492753623188406" id="0:1539">
+                        <Ellipse width="138" height="138" />
                         <Fill>
-                          <RadialGradient startX="0" startY="0" endX="81.0" endY="0">
+                          <RadialGradient startX="0" startY="0" endX="69.0" endY="0">
                             <GradientStop position="0" colorValue="90343A40">
                               <DataBindContext sourcePathIds="1:1-1:30" propertyKey="118" converterId="0:1541" />
                               <DataBindContext sourcePathIds="1:1-1:30" propertyKey="136" converterId="0:1543" />
@@ -272,8 +260,8 @@
                     <Image assetId="5:4" x="-7.0" y="-8.0" id="0:144" samplerFilter="bilinear" scaleX="1.0" rotation="0" scaleY="1.0">
                       <DataBindContext sourcePathIds="1:1-1:13" propertyKey="18" converterId="0:1534" />
                     </Image>
-                    <Node x="-7.0" y="0" id="0:1554">
-                      <Shape x="-62.0" y="67.4" scaleY="0.3888888888888889" id="0:1555" opacity=".42">
+                    <Node x="0" y="0" id="0:1554">
+                      <Shape x="-69" y="66" scaleY="0.3888888888888889" id="0:1555" opacity=".42">
                         <Ellipse width="18.0" height="18.0" />
                         <Fill>
                           <RadialGradient startX="0" startY="0" endX="9.0" endY="0">
@@ -283,7 +271,7 @@
                           </RadialGradient>
                         </Fill>
                       </Shape>
-                      <Shape x="44.0" y="67.4" scaleY="0.3888888888888889" id="0:1556" opacity=".42">
+                      <Shape x="37" y="66" scaleY="0.3888888888888889" id="0:1556" opacity=".42">
                         <Ellipse width="18.0" height="18.0" />
                         <Fill>
                           <RadialGradient startX="0" startY="0" endX="9.0" endY="0">
@@ -293,20 +281,20 @@
                           </RadialGradient>
                         </Fill>
                       </Shape>
-                      <Shape x="-9.0" y="67" scaleY="0.09090909090909091" id="0:1557">
-                        <Ellipse width="132.0" height="132.0" />
+                      <Shape x="-16" y="68" scaleY="0.10344827586206896" id="0:1557">
+                        <Ellipse width="116" height="116" />
                         <Fill>
-                          <RadialGradient startX="0" startY="0" endX="66.0" endY="0">
+                          <RadialGradient startX="0" startY="0" endX="58.0" endY="0">
                             <GradientStop position="0" colorValue="90000000" />
                             <GradientStop position="0.45" colorValue="5E000000" />
                             <GradientStop position="1" colorValue="00000000" />
                           </RadialGradient>
                         </Fill>
                       </Shape>
-                      <Shape x="-9.0" y="68.0" scaleY="0.12345679012345678" id="0:1558">
-                        <Ellipse width="162.0" height="162.0" />
+                      <Shape x="-16" y="69" scaleY="0.14492753623188406" id="0:1558">
+                        <Ellipse width="138" height="138" />
                         <Fill>
-                          <RadialGradient startX="0" startY="0" endX="81.0" endY="0">
+                          <RadialGradient startX="0" startY="0" endX="69.0" endY="0">
                             <GradientStop position="0" colorValue="90343A40">
                               <DataBindContext sourcePathIds="1:1-1:30" propertyKey="118" converterId="0:1559" />
                               <DataBindContext sourcePathIds="1:1-1:30" propertyKey="136" converterId="0:1560" />

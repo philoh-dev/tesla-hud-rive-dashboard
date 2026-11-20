@@ -98,6 +98,13 @@ PROPERTIES = {
 # Reserve retired steering slots 1:40-43 so host property IDs stay stable.
 IDS = {key: f"1:{index if index < 40 else index+4}"
        for index,key in enumerate(PROPERTIES,10)}
+# DashPilot now supplies one opaque Color with separate brightness/availability.
+# Reserve the former channel/raw IDs so existing bindings retain their identity.
+for retired in ('ambientLightingHex', 'ambientLightingRed', 'ambientLightingGreen',
+                'ambientLightingBlue', 'ambientLightingEnableEffectRaw',
+                'ambientLightingSectionMaskRaw'):
+    PROPERTIES.pop(retired)
+    IDS.pop(retired)
 from road_projection_cache import SAMPLE_DEFAULTS
 # Keep existing telemetry IDs stable, including universal vehicleDesign 1:100.
 for index,(name,value) in enumerate(SAMPLE_DEFAULTS.items()):

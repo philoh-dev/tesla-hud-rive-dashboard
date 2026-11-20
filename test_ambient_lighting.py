@@ -1,15 +1,28 @@
 """Ambient binding contract and restrained, independently gated glow."""
 import unittest
-from generate import Scene,PROPERTIES,IDS
+import xml.etree.ElementTree as ET
+from generate import ROOT,Scene,PROPERTIES,IDS
 
 
 class AmbientLightingTest(unittest.TestCase):
+    def test_approved_export_uses_current_dashpilot_contract(self):
+        document=ET.parse(ROOT/'designs/model-y-juniper-stealth-grey/scene.rml').getroot()
+        model=document.find('ViewModel')
+        properties={p.get('name'):p for p in model if p.get('name','').startswith('ambientLighting')}
+        self.assertEqual(set(properties),{'ambientLightingColor','ambientLightingBrightness',
+                                          'ambientLightingAvailable'})
+        for name,kind in (('ambientLightingColor','Color'),('ambientLightingBrightness','Number'),
+                          ('ambientLightingAvailable','Boolean')):
+            self.assertEqual(properties[name].tag,'ViewModelProperty'+kind)
+            self.assertEqual(properties[name].get('id'),IDS[name])
+            bindings=[b for b in document.iter('DataBindContext')
+                      if b.get('sourcePathIds')==f'1:1-{IDS[name]}']
+            self.assertTrue(bindings,name)
+            self.assertEqual({b.get('propertyKey') for b in bindings},{'38' if kind=='Color' else '18'})
+
     def test_host_properties_keep_types_and_existing_ids(self):
-        expected={'ambientLightingColor':'Color','ambientLightingHex':'String',
-                  'ambientLightingRed':'Number','ambientLightingGreen':'Number',
-                  'ambientLightingBlue':'Number','ambientLightingBrightness':'Number',
-                  'ambientLightingEnableEffectRaw':'Number',
-                  'ambientLightingSectionMaskRaw':'Number','ambientLightingAvailable':'Boolean'}
+        expected={'ambientLightingColor':'Color','ambientLightingBrightness':'Number',
+                  'ambientLightingAvailable':'Boolean'}
         for name,kind in expected.items():
             self.assertEqual(PROPERTIES[name][0],kind)
         self.assertFalse(PROPERTIES['ambientLightingAvailable'][1])
@@ -29,8 +42,9 @@ class AmbientLightingTest(unittest.TestCase):
         self.assertEqual(gradient[0][0].get('sourcePathIds'),f"1:1-{IDS['ambientLightingColor']}")
         self.assertEqual(gradient[0][0].get('propertyKey'),'38')
         self.assertEqual(gradient[-1].get('colorValue'),'00000000')
-        for raw in ('ambientLightingEnableEffectRaw','ambientLightingSectionMaskRaw'):
-            self.assertFalse(any(b.get('sourcePathIds')==f'1:1-{IDS[raw]}' for b in glow.iter('DataBindContext')))
+        sources={b.get('sourcePathIds') for b in glow.iter('DataBindContext')}
+        self.assertEqual(sources,{f'1:1-{IDS[name]}' for name in
+                         ('ambientLightingColor','ambientLightingBrightness','ambientLightingAvailable')})
 
 
 if __name__=='__main__':

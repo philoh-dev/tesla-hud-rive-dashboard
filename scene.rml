@@ -33,13 +33,7 @@
     <ViewModelPropertyNumber name="_leftBoundaryReveal" id="1:44" />
     <ViewModelPropertyNumber name="_rightBoundaryReveal" id="1:45" />
     <ViewModelPropertyColor name="ambientLightingColor" id="1:46" />
-    <ViewModelPropertyString name="ambientLightingHex" id="1:47" />
-    <ViewModelPropertyNumber name="ambientLightingRed" id="1:48" />
-    <ViewModelPropertyNumber name="ambientLightingGreen" id="1:49" />
-    <ViewModelPropertyNumber name="ambientLightingBlue" id="1:50" />
     <ViewModelPropertyNumber name="ambientLightingBrightness" id="1:51" />
-    <ViewModelPropertyNumber name="ambientLightingEnableEffectRaw" id="1:52" />
-    <ViewModelPropertyNumber name="ambientLightingSectionMaskRaw" id="1:53" />
     <ViewModelPropertyBoolean name="ambientLightingAvailable" id="1:54" />
     <ViewModelPropertyNumber name="_laneSample0_0_Y" id="9:1000" />
     <ViewModelPropertyNumber name="_laneSample0_1_Y" id="9:1001" />
@@ -93,13 +87,7 @@
       <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="1:44" />
       <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="1:45" />
       <ViewModelInstanceColor propertyValue="FF000000" viewModelPropertyId="1:46" />
-      <ViewModelInstanceString propertyValue="" viewModelPropertyId="1:47" />
-      <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="1:48" />
-      <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="1:49" />
-      <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="1:50" />
       <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="1:51" />
-      <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="1:52" />
-      <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="1:53" />
       <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="1:54" />
       <ViewModelInstanceNumber propertyValue="86.39999999999999" viewModelPropertyId="9:1000" />
       <ViewModelInstanceNumber propertyValue="86.39999999999999" viewModelPropertyId="9:1001" />

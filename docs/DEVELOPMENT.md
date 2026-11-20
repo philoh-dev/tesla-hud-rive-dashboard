@@ -12,6 +12,11 @@ footer, reference vehicle placement, curved roads and independent lane warning
 colors. Other designs continue to use the Python scene generator. Root
 `scene.rml` remains the reproducible generator source for those designs.
 
+The approved blind-spot textures use a gamma 0.82 lift on body and glass RGB
+pixels, preserving alpha and the lower rubber edge. Their contact shadows use
+the current rear tire positions and narrower ground patches with the existing
+gradient colors and opacities.
+
 ## Build
 
 Requires Python 3 and official Rive CLI **1.6.0**. Set `RIVE_CLI` to a custom
@@ -120,14 +125,15 @@ Road animation converts mph to physical km/h internally.
   `validate_steering.py` checks that road frames are identical at zero and full
   steering while car poses still switch.
 - `gear`: 0 unknown, 1 P, 2 R, 3 N, 4 D.
-- Ambient lighting: all nine host bindings are exposed with their declared
-  types. `ambientLightingColor` drives a single vector gradient behind the
+- Ambient lighting follows DashPilot's `codex/tesla-ambient-lighting` branch
+  at `89b588d`. `ambientLightingColor` is an opaque Rive Color, sent after a
+  valid lighting frame. `ambientLightingBrightness` is a separate Number in
+  percent and `ambientLightingAvailable` is a Boolean. The color drives a
+  single vector gradient behind the
   dashboard, fading up from the lower edge over 680 design units. Availability
   gates it; brightness is clamped to 0-100% and scales opacity. Peak opacity is
   40% in both dark and light themes. Defaults are unavailable/zero, so
   existing dashboards stay unchanged until a complete ambient frame arrives.
-  `ambientLightingHex` and the numeric RGB channels remain available; the raw
-  effect byte and section mask are retained without guessing their semantics.
   The glow uses no new image assets, blur filters or animation loops.
 - `leftBlinker` / `rightBlinker`: 0 off, 1 dark phase, 2 bright phase.
 - Blind-spot vehicles are grey for occupancy and red for matching turn intent,
