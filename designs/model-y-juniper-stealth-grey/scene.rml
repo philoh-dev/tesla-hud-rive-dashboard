@@ -131,6 +131,22 @@
         <LayoutComponentStyle id="0:108" name="Driving region 80 percent layout" layoutWidthScaleType="fill" layoutHeightScaleType="fill" flexBasis="0" flexBasisUnitsValue="points" flexDirectionValue="row" />
         <LayoutComponent name="Left edge" width="0" height="0" id="0:109" styleId="0:110">
           <LayoutComponentStyle id="0:110" name="Left edge layout" layoutWidthScaleType="fill" layoutHeightScaleType="fill" flexBasis="0" flexBasisUnitsValue="points" />
+          <!-- Icon ink top = 102, matching the speed digits; radius = 33*1.275.
+               Keep outside the speed gear gate to preserve ADAS visibility in Park. -->
+          <Node name="Autopilot above km/h" x="518" y="144.075" id="0:464" scaleX="1.275" scaleY="1.275">
+            <DataBindContext sourcePathIds="1:1-1:26" propertyKey="18" converterId="0:122" />
+            <DataBindContext sourcePathIds="1:1-1:10" propertyKey="13" converterId="10:1" />
+            <Image assetId="5:7" x="0.0" y="0.0" id="0:465" samplerFilter="bilinear" scaleX="1.0" scaleY="1.0">
+              <DataBindContext sourcePathIds="1:1-1:17" propertyKey="18" converterId="2:3" />
+            </Image>
+          </Node>
+          <Node name="Autopilot above mph" x="518" y="144.075" id="10:10" scaleX="1.275" scaleY="1.275">
+            <DataBindContext sourcePathIds="1:1-1:26" propertyKey="18" converterId="0:130" />
+            <DataBindContext sourcePathIds="1:1-1:10" propertyKey="13" converterId="10:2" />
+            <Image assetId="5:7" x="0.0" y="0.0" id="10:11" samplerFilter="bilinear" scaleX="1.0" scaleY="1.0">
+              <DataBindContext sourcePathIds="1:1-1:17" propertyKey="18" converterId="2:3" />
+            </Image>
+          </Node>
           <Node x="0" y="0" id="0:111" scaleX="2.25" scaleY="2.25">
             <DataBindContext sourcePathIds="1:1-1:11" propertyKey="18" converterId="0:112" />
             <Text name="Current speed" x="20" y="23" width="300" height="115" sizingValue="fixed" alignValue="left" verticalAlignValue="middle" wrapValue="noWrap" overflowValue="fitFontSize" id="0:113">
@@ -613,8 +629,8 @@
       </LayoutComponent>
       <LayoutComponent name="Invisible status region 20 percent" width="0" height="0" id="0:235" styleId="0:236" fractionalHeight="3">
         <LayoutComponentStyle id="0:236" name="Invisible status region 20 percent layout" layoutWidthScaleType="fill" layoutHeightScaleType="fill" flexBasis="0" flexBasisUnitsValue="points" />
-        <LayoutComponent name="Bottom power bar slot" width="50" height="14.4" id="0:237" styleId="0:238">
-          <LayoutComponentStyle id="0:238" name="Bottom power bar slot layout" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" widthUnitsValue="percent" positionTypeValue="absolute" positionLeft="25" positionLeftUnitsValue="percent" positionBottom="0" positionBottomUnitsValue="points" />
+        <LayoutComponent name="Bottom power bar slot" width="100" height="14.4" id="0:237" styleId="0:238">
+          <LayoutComponentStyle id="0:238" name="Bottom power bar slot layout" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" widthUnitsValue="percent" positionTypeValue="absolute" positionLeft="0" positionLeftUnitsValue="percent" positionBottom="0" positionBottomUnitsValue="points" />
           <NestedArtboardLeaf name="Footer power and regeneration" id="0:239" artboardId="6:1" fit="fill">
             <DataBindContext sourcePathIds="1:1-1:11" propertyKey="18" converterId="0:112" />
           </NestedArtboardLeaf>
@@ -960,11 +976,6 @@
         </LayoutComponent>
         <LayoutComponent name="Autopilot center" width="0" height="0" id="0:462" styleId="0:463">
           <LayoutComponentStyle id="0:463" name="Autopilot center layout" layoutWidthScaleType="fixed" layoutHeightScaleType="fill" />
-          <Node x="0" y="81.0" id="0:464" scaleX="1.275" scaleY="1.275">
-            <Image assetId="5:7" x="0.0" y="0.0" id="0:465" samplerFilter="bilinear" scaleX="1.0" scaleY="1.0">
-              <DataBindContext sourcePathIds="1:1-1:17" propertyKey="18" converterId="2:3" />
-            </Image>
-          </Node>
         </LayoutComponent>
         <LayoutComponent name="Gear right" width="0" height="0" id="0:466" styleId="0:467">
           <LayoutComponentStyle id="0:467" name="Gear right layout" layoutWidthScaleType="fill" layoutHeightScaleType="fill" layoutAlignmentType="topRight" flexBasis="0" flexBasisUnitsValue="points" />
@@ -27120,6 +27131,170 @@
     <FormulaTokenParenthesisClose />
     <FormulaTokenParenthesisClose />
     <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+  </DataConverterFormula>
+  <!-- Horizontal icon anchors follow the existing inline speed unit. Inter
+       tabular advance = 71.328125 at 110px; fitted line scale = 115/(110*2478/2048).
+       Text origin is (20,23), box 300x115, scene scale 2.25. Unit ink centers
+       including the thin space are 29.38 (km/h) and 26.085 (mph) at 21.25px.
+       Match displayed integer rounding. Re-measure if speed typography changes.
+       Separate unit visibility branches avoid Boolean coercion in formula tokens. -->
+  <DataConverterFormula id="10:1" name="Autopilot km/h unit center">
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenValue operationValue="45" />
+    <FormulaTokenOperation operationType="0" />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenValue operationValue="2.25" />
+    <FormulaTokenOperation operationType="2" />
+    <FormulaTokenFunction functionType="0" />
+    <FormulaTokenValue operationValue="0.8640399148873725" />
+    <FormulaTokenArgumentSeparator />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenValue operationValue="300" />
+    <FormulaTokenOperation operationType="3" />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenValue operationValue="71.328125" />
+    <FormulaTokenOperation operationType="2" />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenValue operationValue="1" />
+    <FormulaTokenOperation operationType="0" />
+    <FormulaTokenFunction functionType="4" />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenFunction functionType="8" />
+    <FormulaTokenFunction functionType="1" />
+    <FormulaTokenValue operationValue="1" />
+    <FormulaTokenArgumentSeparator />
+    <FormulaTokenFunction functionType="2" />
+    <FormulaTokenInput />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenOperation operationType="3" />
+    <FormulaTokenFunction functionType="8" />
+    <FormulaTokenValue operationValue="10" />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenOperation operationType="0" />
+    <FormulaTokenValue operationValue="55.078125" />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenOperation operationType="2" />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenValue operationValue="71.328125" />
+    <FormulaTokenOperation operationType="2" />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenValue operationValue="1" />
+    <FormulaTokenOperation operationType="0" />
+    <FormulaTokenFunction functionType="4" />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenFunction functionType="8" />
+    <FormulaTokenFunction functionType="1" />
+    <FormulaTokenValue operationValue="1" />
+    <FormulaTokenArgumentSeparator />
+    <FormulaTokenFunction functionType="2" />
+    <FormulaTokenInput />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenOperation operationType="3" />
+    <FormulaTokenFunction functionType="8" />
+    <FormulaTokenValue operationValue="10" />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenOperation operationType="0" />
+    <FormulaTokenValue operationValue="29.38" />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+  </DataConverterFormula>
+  <DataConverterFormula id="10:2" name="Autopilot mph unit center">
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenValue operationValue="45" />
+    <FormulaTokenOperation operationType="0" />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenValue operationValue="2.25" />
+    <FormulaTokenOperation operationType="2" />
+    <FormulaTokenFunction functionType="0" />
+    <FormulaTokenValue operationValue="0.8640399148873725" />
+    <FormulaTokenArgumentSeparator />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenValue operationValue="300" />
+    <FormulaTokenOperation operationType="3" />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenValue operationValue="71.328125" />
+    <FormulaTokenOperation operationType="2" />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenValue operationValue="1" />
+    <FormulaTokenOperation operationType="0" />
+    <FormulaTokenFunction functionType="4" />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenFunction functionType="8" />
+    <FormulaTokenFunction functionType="1" />
+    <FormulaTokenValue operationValue="1" />
+    <FormulaTokenArgumentSeparator />
+    <FormulaTokenFunction functionType="2" />
+    <FormulaTokenInput />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenOperation operationType="3" />
+    <FormulaTokenFunction functionType="8" />
+    <FormulaTokenValue operationValue="10" />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenOperation operationType="0" />
+    <FormulaTokenValue operationValue="48.480125" />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenOperation operationType="2" />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenValue operationValue="71.328125" />
+    <FormulaTokenOperation operationType="2" />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenValue operationValue="1" />
+    <FormulaTokenOperation operationType="0" />
+    <FormulaTokenFunction functionType="4" />
+    <FormulaTokenParenthesisOpen />
+    <FormulaTokenFunction functionType="8" />
+    <FormulaTokenFunction functionType="1" />
+    <FormulaTokenValue operationValue="1" />
+    <FormulaTokenArgumentSeparator />
+    <FormulaTokenFunction functionType="2" />
+    <FormulaTokenInput />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenOperation operationType="3" />
+    <FormulaTokenFunction functionType="8" />
+    <FormulaTokenValue operationValue="10" />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenParenthesisClose />
+    <FormulaTokenOperation operationType="0" />
+    <FormulaTokenValue operationValue="26.085" />
     <FormulaTokenParenthesisClose />
     <FormulaTokenParenthesisClose />
     <FormulaTokenParenthesisClose />
