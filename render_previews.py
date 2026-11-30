@@ -7,17 +7,26 @@ import subprocess
 
 from generate import ROOT, generate, VEHICLES, DEFAULT_VEHICLE
 
-PREVIEWS=(
-    ('drive-dark',dict(gear=4,egoSpeed=130,fusedSpeedLimit=130,powerLevel=35,
-                       darkMode=True,adasOn=True,accSetSpeed=130,odometer=123456,showOdometer=True,phoneBattery=78,showPhoneBattery=True,leftBlinker=2,rightBlinker=0,
-                       leftBlindSpot=1,rightBlindSpot=1)),
-    ('drive-light',dict(gear=4,egoSpeed=130,fusedSpeedLimit=130,powerLevel=35,
-                        darkMode=False,adasOn=False,accSetSpeed=130,odometer=123456,showOdometer=True,phoneBattery=78,showPhoneBattery=True,leftBlinker=2,rightBlinker=0,
-                        leftBlindSpot=1,rightBlindSpot=1)),
-    ('park-dark',dict(gear=1,egoSpeed=0,fusedSpeedLimit=0,powerLevel=0,
-                      darkMode=True,adasOn=False,accSetSpeed=0,odometer=123456,showOdometer=True,phoneBattery=78,showPhoneBattery=True,leftBlinker=0,rightBlinker=0,
-                      leftBlindSpot=0,rightBlindSpot=0)),
+# Explicit inputs prevent a design's demo defaults from leaking into a state.
+BASE = dict(gear=4, egoSpeed=130, fusedSpeedLimit=130, powerLevel=35,
+            adasOn=False, selfdriveActive=False, accSetSpeed=130,
+            odometer=123456, showOdometer=True, phoneBattery=78,
+            showPhoneBattery=True, showCarBattery=True, isImperial=False,
+            alwaysOnBlindSpotMonitor=True, egoSteeringAngle=0,
+            ambientLightingAvailable=False, leftBlinker=0, rightBlinker=0,
+            leftBlindSpot=0, rightBlindSpot=0)
+STATES = (
+    ('park', dict(gear=1, egoSpeed=0, fusedSpeedLimit=0, powerLevel=0, accSetSpeed=0)),
+    ('drive', {}),
+    ('drive-autopilot', dict(adasOn=True)),
+    ('drive-blind-spot', dict(adasOn=True, leftBlindSpot=1, rightBlindSpot=1)),
+    ('drive-blind-spot-turn-signal', dict(adasOn=True, leftBlindSpot=1,
+                                         rightBlindSpot=1, leftBlinker=2)),
+    ('drive-turn-signal', dict(adasOn=True, leftBlinker=2)),
 )
+PREVIEWS = tuple((f'{name}-{theme}', {**BASE, **state, 'darkMode': dark})
+                 for name, state in STATES
+                 for theme, dark in (('light', False), ('dark', True)))
 
 
 def main():
@@ -28,17 +37,24 @@ def main():
     cli=os.environ.get('RIVE_CLI') or (str(local) if local.exists() else shutil.which('rive'))
     if not cli:
         raise SystemExit('Install Rive CLI 1.6.0 or set RIVE_CLI.')
+    generated = False
     try:
         for vehicle in (args.vehicle,) if args.vehicle else VEHICLES:
-            generate(vehicle)
+            if vehicle == DEFAULT_VEHICLE:
+                project = ROOT / 'designs' / vehicle
+            else:
+                generated = True
+                generate(vehicle)
+                project = ROOT
             output=ROOT/'docs'/'images'/vehicle
             output.mkdir(parents=True,exist_ok=True)
             for name,values in PREVIEWS:
                 arguments=[f'--data={key}={str(value).lower()}' for key,value in values.items()]
-                subprocess.run([cli,str(ROOT),f'--screenshot={output/(name+".png")}',
-                                '--viewport=1800x1080',*arguments,'--advance=45'],check=True)
+                subprocess.run([cli,str(project),f'--screenshot={output/(name+".png")}',
+                                '--viewport=1800x1080','--fit=layout',*arguments,'--advance=35'],check=True)
     finally:
-        generate(DEFAULT_VEHICLE)
+        if generated:
+            generate(DEFAULT_VEHICLE)
 
 
 if __name__=='__main__':

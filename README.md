@@ -31,7 +31,8 @@ These options describe the artwork, not DashKit hardware compatibility.
 - Separate Park/Drive views, light/dark themes and responsive layout.
 - Juniper: curved lane projection and angle-specific vehicle views.
 
-[Preview images](docs/images/) use demo telemetry. Device fit and safe areas
+[Light and dark preview gallery](docs/images/README.md) shows Park, Autopilot
+on/off, blind spots and turn signals using demo telemetry. Device fit and safe areas
 are controlled by the host; see [validation status](VALIDATION.md) for known limitations.
 
 ## Develop

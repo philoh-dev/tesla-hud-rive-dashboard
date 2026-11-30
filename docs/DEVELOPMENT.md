@@ -99,17 +99,18 @@ km/h-versus-mph road-playback comparison and limits of current testing.
 Regenerate the committed screenshots from the current Rive source:
 
 ```sh
-python3 render_previews.py
+python3 render_previews.py --vehicle model-y-juniper-stealth-grey
 ```
 
 This requires the Rive CLI and a graphics context. Outputs under
 `docs/images/<vehicle-design>/` are actual Rive renders with fixed
-demo telemetry, not in-car captures or conceptual mockups. Driving previews
-show 130 km/h, a 130 km/h speed limit, left turn intent and both occupied blind
-spots. Dark mode shows Autopilot active; light mode shows neutral lanes.
-All three states show the current footer: 51% car battery, `123.456km`
-odometer and 78% phone battery beside the gear. Both battery percentages use
-the same 18-pixel Inter Medium typography.
+demo telemetry, not in-car captures or conceptual mockups. The approved Stealth
+Grey Juniper renders directly from `designs/model-y-juniper-stealth-grey`.
+Each of six states is captured in both light and dark themes: Park, Drive with
+Autopilot off, Autopilot on, blind spots occupied, blind spots with left turn
+intent, and left turn intent alone. Driving previews use 130 km/h; turn signals
+use their visible phase. The gallery is linked from the README. Omit `--vehicle`
+to regenerate previews for all designs using their respective source paths.
 
 ## Data bindings
 
