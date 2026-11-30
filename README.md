@@ -31,9 +31,21 @@ These options describe the artwork, not DashKit hardware compatibility.
 - Separate Park/Drive views, light/dark themes and responsive layout.
 - Juniper: curved lane projection and angle-specific vehicle views.
 
-[Light and dark preview gallery](docs/images/README.md) shows Park, Autopilot
-on/off, blind spots and turn signals using demo telemetry. Device fit and safe areas
-are controlled by the host; see [validation status](VALIDATION.md) for known limitations.
+## Previews
+
+Model Y Juniper Stealth Grey with demo telemetry. Click an image for full size.
+
+| State | Light theme | Dark theme |
+| --- | --- | --- |
+| Park | ![Park, light](docs/images/model-y-juniper-stealth-grey/park-light.png) | ![Park, dark](docs/images/model-y-juniper-stealth-grey/park-dark.png) |
+| Drive — Autopilot off | ![Drive, Autopilot off, light](docs/images/model-y-juniper-stealth-grey/drive-light.png) | ![Drive, Autopilot off, dark](docs/images/model-y-juniper-stealth-grey/drive-dark.png) |
+| Drive — Autopilot on | ![Drive, Autopilot on, light](docs/images/model-y-juniper-stealth-grey/drive-autopilot-light.png) | ![Drive, Autopilot on, dark](docs/images/model-y-juniper-stealth-grey/drive-autopilot-dark.png) |
+| Blind spots occupied | ![Blind spots, light](docs/images/model-y-juniper-stealth-grey/drive-blind-spot-light.png) | ![Blind spots, dark](docs/images/model-y-juniper-stealth-grey/drive-blind-spot-dark.png) |
+| Blind spots + left turn signal | ![Blind spots and turn signal, light](docs/images/model-y-juniper-stealth-grey/drive-blind-spot-turn-signal-light.png) | ![Blind spots and turn signal, dark](docs/images/model-y-juniper-stealth-grey/drive-blind-spot-turn-signal-dark.png) |
+| Left turn signal | ![Turn signal, light](docs/images/model-y-juniper-stealth-grey/drive-turn-signal-light.png) | ![Turn signal, dark](docs/images/model-y-juniper-stealth-grey/drive-turn-signal-dark.png) |
+
+Blind-spot and turn-signal examples have Autopilot enabled. Device fit and safe
+areas are controlled by the host; see [validation status](VALIDATION.md) for known limitations.
 
 ## Develop
 
