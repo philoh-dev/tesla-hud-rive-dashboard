@@ -21,14 +21,13 @@ class UniversalDashboardTest(unittest.TestCase):
 
     def test_every_vehicle_is_embedded_once_and_shared_assets_are_not_duplicated(self):
         assets=list(self.scene.iter('ImageAsset'))
-        # Universal keeps the shared neighboring cars; this vehicle-specific
-        # update changes only the dedicated Juniper Stealth Grey dashboard.
+        # Universal keeps the shared neighboring cars and unrestricted sign.
         expected={path for vehicle in VEHICLES for role,path in vehicle_assets(vehicle).items()
                   if role in ('ego','park')}
         expected.update(path for role,path in ASSETS.items() if role not in ('ego','park'))
         self.assertEqual({asset.get('file') for asset in assets},expected)
         self.assertEqual(len(assets),len(expected))
-        self.assertEqual(len(assets),len(VEHICLES)*2+5)
+        self.assertEqual(len(assets),len(VEHICLES)*2+6)
 
     def test_only_two_vehicle_selectors_share_the_gear_gates(self):
         for role,y in (('park','384'),('ego','250.0')):

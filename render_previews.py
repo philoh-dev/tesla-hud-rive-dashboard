@@ -13,7 +13,8 @@ BASE = dict(gear=4, egoSpeed=130, fusedSpeedLimit=130, powerLevel=35,
             odometer=123456, showOdometer=True, phoneBattery=78,
             showPhoneBattery=True, showCarBattery=True, isImperial=False,
             alwaysOnBlindSpotMonitor=True, egoSteeringAngle=0,
-            ambientLightingAvailable=False, leftBlinker=0, rightBlinker=0,
+            ambientLightingAvailable=True, ambientLightingColor='00FFFF',
+            leftBlinker=0, rightBlinker=0,
             leftBlindSpot=0, rightBlindSpot=0)
 STATES = (
     ('park', dict(gear=1, egoSpeed=0, fusedSpeedLimit=0, powerLevel=0, accSetSpeed=0)),
@@ -51,7 +52,7 @@ def main():
             for name,values in PREVIEWS:
                 arguments=[f'--data={key}={str(value).lower()}' for key,value in values.items()]
                 subprocess.run([cli,str(project),f'--screenshot={output/(name+".png")}',
-                                '--viewport=1800x1080','--fit=layout',*arguments,'--advance=35'],check=True)
+                                '--viewport=2340x1080','--fit=layout',*arguments,'--advance=35'],check=True)
     finally:
         if generated:
             generate(DEFAULT_VEHICLE)

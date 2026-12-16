@@ -56,18 +56,19 @@ def main():
         assert image.getpixel((1000,1000))==bg, 'Incorrect background color'
         assert contains(image,(40,80,500,300),ink), 'Incorrect speed text color'
         assert contains(image,(750,0,1050,350),lanes), 'Incorrect neutral lane color'
-        face=(255,255,255) if image is dark else (236,240,241)
+        face=(255,255,255)
         assert image.getpixel((1638,119))==face, 'Incorrect speed-limit sign face'
         track=(43,50,54) if image is dark else (236,240,241)
         power=(184,193,197) if image is dark else (45,52,54)
         empty=(37,42,45) if image is dark else (236,240,241)
         assert image.getpixel((28,200))==track, 'Incorrect power-track color'
         assert image.getpixel((28,400))==power, 'Incorrect power-fill color'
-        assert contains(image,(1680,900,1800,1080),ink), 'Incorrect gear color'
-        assert contains(image,(170,940,280,1010),power), 'Incorrect battery-percentage color'
-        assert image.getpixel((125,975))==empty, 'Incorrect empty-battery color'
-        assert image.getpixel((75,975))==(92,189,104), 'Battery charge is no longer green'
-        assert contains(image,(1560,940,1670,1010),power), 'Incorrect phone-battery text color'
+        footer_ink=(255,255,255) if image is dark else (0,0,0)
+        assert contains(image,(1680,900,1800,1080),footer_ink), 'Incorrect gear color'
+        assert contains(image,(170,1026,280,1080),footer_ink), 'Incorrect battery-percentage color'
+        assert image.getpixel((125,1050))==empty, 'Incorrect empty-battery color'
+        assert image.getpixel((75,1050))==(92,189,104), 'Battery charge is no longer green'
+        assert contains(image,(1560,1026,1670,1080),footer_ink), 'Incorrect phone-battery text color'
     for enabled in (True,False):
         image=capture(f'assist-{enabled}',enabled,True)
         assert contains(image,(750,0,1050,350),(0,113,255)), 'Autopilot blue changed with theme'

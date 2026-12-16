@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
+  <title>Unrestricted speed limit</title>
+  <circle cx="35.5" cy="35.5" r="35" fill="#FFFFFF" stroke="#202020" stroke-width="1"/>
+  <path d="M7.6804 49.1774 L49.1774 7.6804" fill="none" stroke="#202020" stroke-width="2"/>
+  <path d="M10.3312 53.5978 L53.5978 10.3312" fill="none" stroke="#202020" stroke-width="2"/>
+  <path d="M13.5797 57.4203 L57.4203 13.5797" fill="none" stroke="#202020" stroke-width="2"/>
+  <path d="M17.4022 60.6688 L60.6688 17.4022" fill="none" stroke="#202020" stroke-width="2"/>
+  <path d="M21.8226 63.3196 L63.3196 21.8226" fill="none" stroke="#202020" stroke-width="2"/>
+  <circle cx="35.5" cy="35.5" r="30.5" fill="none" stroke="#202020" stroke-width="2"/>
+</svg>

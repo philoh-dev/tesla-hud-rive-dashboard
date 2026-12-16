@@ -59,19 +59,21 @@ Highland paint variants use the same flags with IDs
 The internal artboard is currently named `Newhaven` (see `rive.yaml`). Its
 1800 Ãƒâ€” 1080 dimensions are authoring coordinates, not a fixed output resolution.
 DashPilot's normalized 1080-unit height preserves artwork size while Layout fit
-reflows the width. Main/status regions use a 4:1 height split. Speed, power and
-battery stay left; speed limit and gear stay right; road, blind-spot vehicles
-and Autopilot remain center-relative. Contain/Cover scale or crop the canvas
-instead of reflowing it.
+reflows the width. Main/status regions use a 4:1 height split. Within the
+driving region, a two-thirds-width left pane centers the road scene and a
+one-third-width right pane keeps the allowed-speed sign and cruise setting at
+the top right, with current speed centered below. The scene artwork is sized for the Galaxy S26 Ultra's
+3120 x 1440 landscape canvas. The road pane clips artwork at its boundaries,
+and the footer spans the full width. Smaller viewport heights need a separate
+artwork scale. Contain/Cover scale or crop the canvas instead of reflowing it.
 
 Current speed and its muted unit are styled runs in the same text line, with
 one thin space between them. This replaces the old digit-count positioning
 formula and keeps km/h or mph directly beside the rendered digits. The numeric
 font remains Inter Regular 110; the inline unit compensates for line fitting
 to preserve the approved visible size.
-Current speed and the speed-limit sign are optically centered at approximately
-y=181 in the 1080-unit artboard. The set-speed value and MAX caption are treated
-as one block, with that whole block centered vertically on the speed-limit sign.
+The set-speed value and MAX caption are treated as one block, with that whole
+block centered vertically on the speed-limit sign.
 Their different font sizes require different text-box offsets; aligning the
 boxes alone does not align the visible content.
 
@@ -103,8 +105,9 @@ python3 render_previews.py --vehicle model-y-juniper-stealth-grey
 ```
 
 This requires the Rive CLI and a graphics context. Outputs under
-`docs/images/<vehicle-design>/` are actual Rive renders with fixed
-demo telemetry, not in-car captures or conceptual mockups. The approved Stealth
+`docs/images/<vehicle-design>/` are actual 2340 × 1080 Rive renders with fixed
+demo telemetry and cyan ambient lighting, not in-car captures or conceptual
+mockups. The approved Stealth
 Grey Juniper renders directly from `designs/model-y-juniper-stealth-grey`.
 Each of six states is captured in both light and dark themes: Park, Drive with
 Autopilot off, Autopilot on, blind spots occupied, blind spots with left turn
@@ -126,16 +129,24 @@ Road animation converts mph to physical km/h internally.
   `validate_steering.py` checks that road frames are identical at zero and full
   steering while car poses still switch.
 - `gear`: 0 unknown, 1 P, 2 R, 3 N, 4 D.
+- `fusedSpeedLimit` value 155 is DashPilot's unrestricted-road sentinel. The
+  numeric speed-limit sign hides and the unrestricted sign from
+  `assets/unrestricted-speed.svg` appears in its place. The supplied SVG is
+  rasterized at 432 px from its exact circle and path coordinates by
+  `prepare_unrestricted_sign.py`, then displayed at 216 px to keep the ring
+  round and the stripes straight. Other positive values retain the numeric sign.
 - Ambient lighting follows DashPilot's `codex/tesla-ambient-lighting` branch
   at `89b588d`. `ambientLightingColor` is an opaque Rive Color, sent after a
-  valid lighting frame. `ambientLightingBrightness` is a separate Number in
-  percent and `ambientLightingAvailable` is a Boolean. The color drives a
-  single vector gradient behind the
-  dashboard, fading up from the lower edge over 680 design units. Availability
-  gates it; brightness is clamped to 0-100% and scales opacity. Peak opacity is
-  40% in both dark and light themes. Defaults are unavailable/zero, so
-  existing dashboards stay unchanged until a complete ambient frame arrives.
-  The glow uses no new image assets, blur filters or animation loops.
+  valid lighting frame. `ambientLightingBrightness` remains a host Number but
+  does not affect the dashboard. `ambientLightingAvailable` is a Boolean.
+  A thin LED accent sits above the square-ended power rail at the footer's
+  lower edge, with a soft 32 px rise. The rest of the 104 px footer stays on
+  the theme background. Labels retain fixed theme contrast (white in dark mode,
+  black in light mode), independent of the ambient hue. Missing availability
+  restores the theme background. Private `_footer*` values are internal relays,
+  not extra host inputs. Battery charge/warning colors stay unchanged. No
+  bitmap, blur pass or additional animation loop is used. Run
+  `python validate_ambient_footer.py` for renderer checks and live updates.
 - `leftBlinker` / `rightBlinker`: 0 off, 1 dark phase, 2 bright phase.
 - Blind-spot vehicles are grey for occupancy and red for matching turn intent,
   including the blink's dark phase.
@@ -146,6 +157,16 @@ Road animation converts mph to physical km/h internally.
 - Car and phone battery fills are orange at displayed percentages <=20 and
   green above 20, in both themes. `validate_scene_refinements.py` renders the
   battery threshold and cue placement.
+- `accelPedalPos` is a clamped 0–100 percent Number and
+  `accelPedalAvailable` is a Boolean. A phone-height footer pedal glyph appears
+  only for valid readings, with the live percentage on its right. The icon is native Rive
+  geometry, with no added image asset.
+- `kickdownEnabled` (Boolean, default false) and `kickdownThreshold` (Number,
+  default 80, clamped to 10–95) show an orange `KICKDOWN` label at the top center
+  while a valid pedal reading meets or exceeds the threshold. DashPilot writes
+  these four properties by name; the setting alone does not mean kickdown is active.
+  The label is anchored to the responsive road center so it stays centered on
+  wide phone displays.
 - Juniper lane markings span 18% to 83% of canvas height behind the vehicles.
   Three equal lanes fill 32.4% of the canvas width at the horizon and 62.1%
   at the foreground. The outer lines are solid tapered strips. The inner
@@ -181,10 +202,12 @@ Road animation converts mph to physical km/h internally.
   entire phone widget. `showPhoneBattery` (Boolean) independently controls
   its visibility using a flat Boolean binding. The car widget retains
   `showCarBattery` and usable-energy calculation. Car battery has no separate
-  car icon; the phone widget uses an original vector phone outline. Car battery stays left; phone
-  battery is right-anchored immediately left of the gear.
+  car icon; the phone widget uses an original vector phone outline with a vertical
+  charge fill. The separate phone battery glyph is gone. The fill turns orange
+  at 20% or below, matching the car battery warning threshold. Car battery stays
+  left; phone battery is right-anchored immediately left of the gear.
   Both battery percentages and percent signs use Inter Medium at 18 native pixels.
-  The power/recuperation rail has not moved.
+  The full-width power/recuperation rail sits at the bottom of the footer.
 - `odometer` (Number) and `showOdometer` (Boolean): a whole-kilometre reading
   immediately after the car battery percentage, e.g. `123.456km`. Dot separators
   group every three digits; subsequent groups are zero-padded (`1.000.005km`).
@@ -251,6 +274,13 @@ the same inward-facing view, mirrored on the right.
 straight rear view within that range. All ego poses share the rear tire baseline.
 
 ### Compact export packaging
+
+The approved Model Y Juniper Stealth Grey design is compiled through
+`prepare_approved_export()`. It shares duplicate stateless formulas and removes
+internal authoring names from a temporary export scene, preserving the editable
+approved scene and its embedded assets. The output is 717,340 bytes, down from
+756,783 bytes (5.2%). A dark driving render with kickdown active matched the
+uncompacted source pixel for pixel.
 
 `build.py` compiles an isolated `build/compact-export` project prepared by
 `optimize_export.py`. It embeds committed Inter font subsets and a 640x585 ego

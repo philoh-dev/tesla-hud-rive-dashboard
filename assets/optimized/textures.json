@@ -132,6 +132,25 @@
     "source_sha256": "363bfe16666ae77699b920f2407f042325061f71be33d49793a160944dfede35",
     "sha256": "35edddfd5f732d9c55f8af00cc100e9699a76f0ef0771f83c50878936d0c79c7"
   },
+  "assets/optimized/unrestricted-speed.png": {
+    "file": "assets/optimized/textures/ed89b38dc9a9-unrestricted-speed.png",
+    "source_size": [
+      432,
+      432
+    ],
+    "crop": [
+      0,
+      0,
+      430,
+      430
+    ],
+    "size": [
+      430,
+      430
+    ],
+    "source_sha256": "9d581b442afb2c5aa44945c91bc8f22f97c3794dce7466a15a3e586914304bc4",
+    "sha256": "305498c535663df5ed49ef729c7061a8e3fe5bdf6c7dd90ef35c3b4624d24be9"
+  },
   "assets/vehicle/model-y-juniper-diamond-black/park.png": {
     "file": "assets/optimized/textures/041db5b49af3-park.png",
     "source_size": [
@@ -246,44 +265,6 @@
     "source_sha256": "3e34a7bcdab05bc9a0b1e2c9c776c38e95c161ab019ea107fa590592ebadb4c6",
     "sha256": "cea609e6a4bd5a9b491a010f7bc87ea156ee2941248680b35e85b2c4c9d74ed7"
   },
-  "assets/vehicle/model-y-juniper-stealth-grey/blind-spot-projected-grey.png": {
-    "file": "assets/optimized/textures/7eb2b9b85f4d-blind-spot-projected-grey.png",
-    "source_size": [
-      234,
-      280
-    ],
-    "crop": [
-      27,
-      55,
-      182,
-      211
-    ],
-    "size": [
-      155,
-      156
-    ],
-    "source_sha256": "b3addd60a96492b8af6ac71eb5053b7b032f99b66436ecafa87e3b95597154bd",
-    "sha256": "fad2deda6b1d76fc920d67805503ee6183361272a39e495668e0d487e7b9d0e4"
-  },
-  "assets/vehicle/model-y-juniper-stealth-grey/blind-spot-projected-red.png": {
-    "file": "assets/optimized/textures/8d44b2203471-blind-spot-projected-red.png",
-    "source_size": [
-      234,
-      280
-    ],
-    "crop": [
-      27,
-      55,
-      182,
-      211
-    ],
-    "size": [
-      155,
-      156
-    ],
-    "source_sha256": "2eff5ad811e7649e68a34d07048843a281baa7199844cfbf0771a0d09ec54558",
-    "sha256": "e582a30259c0967dce874f995860728877fe6813a8364565901b09dac7b570e9"
-  },
   "assets/vehicle/model-y-juniper-stealth-grey/park.png": {
     "file": "assets/optimized/textures/7e29a897841b-park.png",
     "source_size": [
@@ -322,44 +303,6 @@
     "source_sha256": "79978bcc04cdf244f1208dbd20241d72760127eeb75ecefba4d0de08f33fe62c",
     "sha256": "744e78698644d05bd239c380db0aa7214be66a9a4c6c89c0ca49c691618cc52e"
   },
-  "assets/vehicle/model-y-juniper-stealth-grey/view-angles/grey-hood.png": {
-    "file": "assets/optimized/textures/1f42cd873b48-grey-hood.png",
-    "source_size": [
-      234,
-      280
-    ],
-    "crop": [
-      25,
-      52,
-      195,
-      212
-    ],
-    "size": [
-      170,
-      160
-    ],
-    "source_sha256": "100daa0b86fe2f13f58a16f3ca6f05e4e4d5471aa67dab245bcf2940d30ca097",
-    "sha256": "8372531757d6461c95832224394502b60dc501e57c4be229851b66348faa3904"
-  },
-  "assets/vehicle/model-y-juniper-stealth-grey/view-angles/grey-narrow.png": {
-    "file": "assets/optimized/textures/dec114810267-grey-narrow.png",
-    "source_size": [
-      234,
-      280
-    ],
-    "crop": [
-      30,
-      55,
-      170,
-      211
-    ],
-    "size": [
-      140,
-      156
-    ],
-    "source_sha256": "8b7bddc169f1c7dc3943d7863017deaec74dd59cc2f1bb959de656ee866ccade",
-    "sha256": "f23576eb163b52efc14c3ae757284ccb7e6233831a7ff7c4a9a587f87d5a9ff6"
-  },
   "assets/vehicle/model-y-juniper-stealth-grey/view-angles/grey-rear-hood.png": {
     "file": "assets/optimized/textures/706c4642416d-grey-rear-hood.png",
     "source_size": [
@@ -379,63 +322,6 @@
     "source_sha256": "8afda224c3bae05801a83f16d2775eba74c813a71387b954bf73c417564669ff",
     "sha256": "39ea4303e52067f8fbf6314acf176c2e2d54ed890d198b1d184a136eb1b2f7a8"
   },
-  "assets/vehicle/model-y-juniper-stealth-grey/view-angles/grey-wide.png": {
-    "file": "assets/optimized/textures/bf5a3d7e2b0c-grey-wide.png",
-    "source_size": [
-      234,
-      280
-    ],
-    "crop": [
-      26,
-      55,
-      195,
-      211
-    ],
-    "size": [
-      169,
-      156
-    ],
-    "source_sha256": "1b83d1c77db527b0ba55853e2e4c6f86121094447cf28bb6ba71dd2326aa184d",
-    "sha256": "3fb93c1ded21449ab1090a5ff3a5cba960f93305a7542c9e7ae1d1e8db650c94"
-  },
-  "assets/vehicle/model-y-juniper-stealth-grey/view-angles/red-hood.png": {
-    "file": "assets/optimized/textures/0c239678f30f-red-hood.png",
-    "source_size": [
-      234,
-      280
-    ],
-    "crop": [
-      25,
-      51,
-      195,
-      211
-    ],
-    "size": [
-      170,
-      160
-    ],
-    "source_sha256": "082da33b3d8c3eaa5aae7d8fd7af40bbcc37aadab50cba27dab39ccb161cac4a",
-    "sha256": "fbf548ae70d8edbe653d4fde7a4f7726c8eb5fdf9fa617fa3a9c3e65997a3637"
-  },
-  "assets/vehicle/model-y-juniper-stealth-grey/view-angles/red-narrow.png": {
-    "file": "assets/optimized/textures/bfe7f231885b-red-narrow.png",
-    "source_size": [
-      234,
-      280
-    ],
-    "crop": [
-      30,
-      55,
-      171,
-      211
-    ],
-    "size": [
-      141,
-      156
-    ],
-    "source_sha256": "154f49a95b703c2dc0bfa280c5127350ab7e1a1a7a84ad7e87550d82fef4debf",
-    "sha256": "60846eb5c2226ea4666190314c770f0ebd233e4f79700f2ccda027629dfdc290"
-  },
   "assets/vehicle/model-y-juniper-stealth-grey/view-angles/red-rear-hood.png": {
     "file": "assets/optimized/textures/cc3ef3ee4c8d-red-rear-hood.png",
     "source_size": [
@@ -454,25 +340,6 @@
     ],
     "source_sha256": "5c89b2370b85d2df98d806fc9cd747904797540b4bf8a4fd9eb65b78f3df76ce",
     "sha256": "384463e6117fb3623bade2bc7a332502e829a0748dd5188745c89d2ca3860a49"
-  },
-  "assets/vehicle/model-y-juniper-stealth-grey/view-angles/red-wide.png": {
-    "file": "assets/optimized/textures/44d41064fd6c-red-wide.png",
-    "source_size": [
-      234,
-      280
-    ],
-    "crop": [
-      25,
-      55,
-      194,
-      211
-    ],
-    "size": [
-      169,
-      156
-    ],
-    "source_sha256": "d94f0421b4e7b6020cc349fe87bf5fcc4f11a5dc381aecf1df1b5d1e709922cb",
-    "sha256": "b033cc66e412478a86e3d6322289e6972d45fbdd4ae143f33242dab14b0af2f8"
   },
   "assets/vehicle/model-y-juniper-ultra-red/park.png": {
     "file": "assets/optimized/textures/5decd1d80dbf-park.png",

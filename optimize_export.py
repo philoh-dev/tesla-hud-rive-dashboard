@@ -112,3 +112,18 @@ def prepare_export():
     ET.ElementTree(doc).write(folder / 'scene.rml', encoding='utf-8')
     (folder / 'rive.yaml').write_text('name: thud_dashboard\nmain: Newhaven\n', encoding='utf-8')
     return folder
+
+
+def prepare_approved_export(source):
+    """Compact an approved, self-contained design without regenerating its artwork."""
+    source=Path(source)
+    doc=ET.parse(source/'scene.rml').getroot()
+    for asset in (*doc.iter('ImageAsset'), *doc.iter('FontAsset')):
+        asset.set('file', (source/asset.get('file')).resolve().as_posix())
+    compact_runtime_objects(doc)
+    folder=ROOT/'build/approved-compact-export'
+    folder.mkdir(parents=True,exist_ok=True)
+    ET.indent(doc,space='  ')
+    ET.ElementTree(doc).write(folder/'scene.rml',encoding='utf-8')
+    (folder/'rive.yaml').write_text('name: thud_dashboard\nmain: Newhaven\n',encoding='utf-8')
+    return folder

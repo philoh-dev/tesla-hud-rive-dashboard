@@ -5,7 +5,7 @@ import hashlib
 import json
 import xml.etree.ElementTree as ET
 
-from generate import (ASSETS, ROOT, Scene, ROAD_RATE, PROPERTIES, IDS,
+from generate import (ASSETS, IMAGE_IDS, ROOT, Scene, ROAD_RATE, PROPERTIES, IDS,
                       VEHICLES, JUNIPER_VEHICLES, vehicle_assets, turn_signal_points, FORMULAS)
 
 
@@ -21,6 +21,7 @@ class NewhavenDesignTest(unittest.TestCase):
         from juniper_variants import PROJECTED_JUNIPERS
         expected.update(POSE_ASSETS.values())
         expected.update(f'assets/vehicle/{v}/view-angles/ego-back-left-middle.png' for v in PROJECTED_JUNIPERS if v!=VEHICLES[0])
+        expected.add('assets/unrestricted-speed.svg')
         expected.update(f'fonts/{name}' for name in ('Inter-Regular.ttf','Inter-Medium.ttf',
                                                     'Inter-SemiBold.ttf','Inter-OFL.txt'))
         self.assertEqual(set(manifest['sha256']),expected)
@@ -229,15 +230,19 @@ class NewhavenDesignTest(unittest.TestCase):
         self.assertEqual({a.get('file') for a in self.scene.iter('FontAsset')},
                          {'fonts/Inter-Regular.ttf','fonts/Inter-Medium.ttf','fonts/Inter-SemiBold.ttf'})
 
-    def test_speed_unit_is_shaped_inline_without_digit_count_offsets(self):
+    def test_speed_readout_uses_fixed_two_digit_anchor(self):
         cluster=self.scene.find(".//Node[@name='Speed and power']")
         for name,label in (('Current speed','km/h'),('Current speed mph','mph')):
             text=cluster.find(f"Text[@name='{name}']")
-            self.assertEqual((text.get('x'),text.get('y'),text.get('width')),('20','23','300'))
+            self.assertEqual((text.get('x'),text.get('y'),text.get('width'),text.get('alignValue')),
+                             ('-119','23','240','right'))
             runs=text.findall('TextValueRun')
             self.assertEqual(len(runs),2)
-            self.assertEqual(runs[1].get('text'),'\u2009'+label)
-            style=text.find(f"TextStylePaint[@id='{runs[1].get('styleId')}']")
+            self.assertEqual(runs[1].get('text'),'')
+            unit=cluster.find(f"Text[@name='Fixed speed unit {label}']")
+            self.assertEqual((unit.get('x'),unit.get('y'),unit.get('width')),
+                             ('123','93','65'))
+            style=unit.find('TextStylePaint')
             self.assertEqual((style.get('fontAssetId'),style.get('fontSize')),('2:902','21.25'))
             self.assertEqual(style.find('Fill/SolidColor').get('colorValue'),'FFB8C1C5')
             self.assertIsNotNone(text.find('DataBindContext'))
@@ -250,13 +255,22 @@ class NewhavenDesignTest(unittest.TestCase):
         self.assertEqual(car.get('x'),'54')
         phone_setting=self.scene.find(".//Node[@name='Phone battery setting']")
         self.assertIsNotNone(self.scene.find(".//LayoutComponent[@name='Gear anchor']/Node[@name='Phone battery setting']"))
-        self.assertEqual(phone_setting.get('x'),'-270')
+        self.assertEqual(phone_setting.get('x'),'-190')
         self.assertIsNone(car.find(".//Shape[@name='Car side silhouette']"))
         setting=phone_setting.find('DataBindContext')
         self.assertEqual(setting.get('sourcePathIds'),f"1:1-{IDS['showPhoneBattery']}")
         self.assertEqual(setting.get('converterId'),'2:3')
         phone=phone_setting.find("Node[@name='Known phone battery']")
-        self.assertIsNotNone(phone.find("Node[@name='Phone battery device icon']"))
+        icon=phone.find("Node[@name='Phone battery device icon']")
+        self.assertIsNotNone(icon)
+        car_frame=car.find("Shape[@name='Battery frame']/Fill/SolidColor")
+        phone_outline=icon.find("Shape[@name='Phone outline']/Stroke/SolidColor")
+        self.assertEqual(phone_outline.get('colorValue'),car_frame.get('colorValue'))
+        self.assertEqual(phone_outline.findall('DataBindContext'),[])
+        fill=icon.find("Shape[@name='Phone charge']/Rectangle")
+        self.assertEqual(fill.find('DataBindContext').get('propertyKey'),'21')
+        self.assertIsNotNone(icon.find("Shape[@name='Phone empty interior']"))
+        self.assertIsNone(phone.find(".//Shape[@name='Phone battery frame']"))
         self.assertEqual(phone.find('DataBindContext').get('sourcePathIds'),f"1:1-{IDS['phoneBattery']}")
         value=phone.find(".//Text[@name='Phone battery percentage']/TextValueRun/DataBindContext")
         self.assertEqual(value.get('sourcePathIds'),f"1:1-{IDS['phoneBattery']}")
@@ -264,6 +278,52 @@ class NewhavenDesignTest(unittest.TestCase):
             env=dict(input=number,min=min,max=max,floor=math.floor)
             self.assertEqual(eval(FORMULAS['Phone Battery Percent'],{'__builtins__':{}},env),percent)
             self.assertEqual(eval(FORMULAS['Phone Battery Known'],{'__builtins__':{}},env),known)
+
+    def test_accelerator_pedal_badge_tracks_valid_press(self):
+        self.assertEqual(IDS['accelPedalPos'],'13:1')
+        self.assertEqual(IDS['accelPedalAvailable'],'13:2')
+        badge=self.scene.find(".//LayoutComponent[@name='Gear anchor']/Node[@name='Accelerator pedal indicator']")
+        self.assertIsNotNone(badge)
+        self.assertEqual(badge.find('DataBindContext').get('sourcePathIds'),'1:1-13:2')
+        self.assertIsNone(badge.find("Shape[@name='Pedal badge background']"))
+        self.assertFalse(any(shape.get('name','').startswith('Pedal level') for shape in badge.findall('Shape')))
+        self.assertEqual(badge.find("Shape[@name='Pedal face']/Rectangle").get('height'),'25')
+        value=badge.find("Text[@name='Pedal percentage']")
+        self.assertGreater(float(value.get('x')),20)
+        self.assertEqual(value.find('TextValueRun/DataBindContext').get('sourcePathIds'),'1:1-13:1')
+        self.assertEqual(float(value.get('x'))-20,11)
+        self.assertEqual(badge.get('x'),'-400')
+        self.assertEqual(badge.find("Text[@name='Pedal percent sign']/DataBindContext").get('sourcePathIds'),'1:1-13:1')
+        self.assertIsNone(badge.find("Shape[@name='Pedal stem']"))
+        self.assertLess(list(badge).index(badge.find("Shape[@name='Pedal rib 13']")),
+                        list(badge).index(badge.find("Shape[@name='Pedal face']")))
+        approved=ET.parse(ROOT/'designs/model-y-juniper-stealth-grey/scene.rml').getroot()
+        approved_badge=approved.find(".//Node[@name='Accelerator pedal indicator']")
+        self.assertLess(list(approved_badge).index(approved_badge.find("Shape[@name='Pedal rib 13']")),
+                        list(approved_badge).index(approved_badge.find("Shape[@name='Pedal face']")))
+
+    def test_kickdown_alert_uses_threshold_and_enable_input(self):
+        self.assertEqual(PROPERTIES['kickdownEnabled'],('Boolean',False))
+        self.assertEqual(PROPERTIES['kickdownThreshold'],('Number',80))
+        self.assertEqual(IDS['kickdownEnabled'],'13:3')
+        self.assertEqual(IDS['kickdownThreshold'],'13:4')
+        gate=self.scene.find(".//LayoutComponent[@name='Road center']/Node[@name='Kickdown valid pedal gate']")
+        self.assertEqual(gate.find('DataBindContext').get('sourcePathIds'),'1:1-13:2')
+        alert=gate.find("Text[@name='Kickdown alert']")
+        self.assertIsNotNone(alert)
+        self.assertEqual((alert.get('x'), alert.get('width')), ('-240', '480'))
+        self.assertEqual(alert.find('TextValueRun').get('text'),'KICKDOWN')
+        binding=alert.find('DataBindContext')
+        self.assertEqual(binding.get('sourcePathIds'),'1:1-13:3')
+        formula=next(c for c in self.scene.findall('DataConverterFormula')
+                     if c.get('name')=='Kickdown threshold reached')
+        sources={b.get('sourcePathIds') for b in formula.iter('DataBindContext')}
+        self.assertIn('1:1-13:1',sources)
+        self.assertIn('1:1-13:4',sources)
+        approved=ET.parse(ROOT/'designs/model-y-juniper-stealth-grey/scene.rml').getroot()
+        approved_gate=approved.find(".//LayoutComponent[@name='Road center']/Node[@name='Kickdown valid pedal gate']")
+        self.assertEqual(approved_gate.find('DataBindContext').get('sourcePathIds'),'1:1-13:2')
+        self.assertIsNotNone(approved_gate.find("Text[@name='Kickdown alert']"))
 
     def test_power_rail_uses_responsive_footer_artboard(self):
         cluster=self.scene.find("Artboard[@name='Footer power bar']")
@@ -274,7 +334,12 @@ class NewhavenDesignTest(unittest.TestCase):
             self.assertEqual(rectangle.get('height'),'14.4')
         slot=self.scene.find(".//LayoutComponent[@name='Bottom power bar slot']")
         self.assertIsNotNone(slot)
-        self.assertEqual(slot.get('width'),'50')
+        self.assertIsNotNone(self.scene.find(
+            ".//LayoutComponent[@name='Footer color field']/LayoutComponent[@name='Bottom power bar slot']"))
+        self.assertEqual(slot.get('width'),'100')
+        style=slot.find('LayoutComponentStyle')
+        self.assertEqual(style.get('positionBottom'),'0')
+        self.assertEqual(style.get('positionLeft'),'0')
 
     def test_car_and_phone_battery_percentages_have_matching_typography(self):
         for car_name,phone_name in (('Battery percentage','Phone battery percentage'),
@@ -284,10 +349,19 @@ class NewhavenDesignTest(unittest.TestCase):
             for key in ('fontSize','fontAssetId','familyName','styleName'):
                 self.assertEqual(car.get(key),phone.get(key))
             self.assertEqual(phone.get('fontSize'),'18')
+        car=self.scene.find(".//Node[@name='Known battery']")
+        for name in ('Battery charge','Battery empty','Battery frame','Battery terminal'):
+            self.assertEqual(car.find(f"Shape[@name='{name}']").get('y'),'12')
+        phone=self.scene.find(".//Node[@name='Known phone battery']")
+        gauge=phone.find("Node[@name='Phone battery gauge']")
+        self.assertEqual(gauge.get('x'),'20')
+        # Both percentages start 11 native units after the rightmost icon pixel.
+        self.assertEqual(float(car.find(".//Text[@name='Battery percentage']").get('x'))-43,
+                         float(gauge.get('x'))+float(gauge.find("Text[@name='Phone battery percentage']").get('x'))-14)
 
-    def test_odometer_has_inline_muted_km_suffix_and_live_host_bindings(self):
+    def test_odometer_has_inline_contrasting_km_suffix_and_live_host_bindings(self):
         setting=self.scene.find(".//Node[@name='Odometer setting']")
-        self.assertEqual(setting.get('x'),'324')
+        self.assertEqual(setting.get('x'),'320')
         self.assertEqual(setting.find('DataBindContext').get('sourcePathIds'),
                          f"1:1-{IDS['showOdometer']}")
         for name in ('Metric','Imperial'):
@@ -301,7 +375,10 @@ class NewhavenDesignTest(unittest.TestCase):
                 self.assertEqual(runs[0].find('DataBindContext').get('sourcePathIds'),
                                  f"1:1-{IDS['odometer']}")
                 style=text.find(f"TextStylePaint[@id='{runs[-1].get('styleId')}']")
-                self.assertEqual(style.find('Fill/SolidColor').get('colorValue'),'FF7C8589')
+                color=style.find('Fill/SolidColor')
+                self.assertEqual(color.get('colorValue'),'FFFFFFFF')
+                self.assertEqual({b.get('sourcePathIds') for b in color},
+                                 {f"1:1-{IDS['darkMode']}"})
         pad=self.scene.find("DataConverterStringPad[@name='Odometer three digits']")
         self.assertEqual((pad.get('text'),pad.get('length')),('0','3'))
         for value,expected in ((0,0),(12345.9,12345),(999999,999999)):
@@ -334,12 +411,62 @@ class NewhavenDesignTest(unittest.TestCase):
             self.assertEqual(style.get('layoutHeightScaleType'),'fill')
 
     def test_edges_and_center_use_independent_responsive_columns(self):
+        driving=self.scene.find("Artboard[@name='Newhaven']//LayoutComponent[@name='Driving region 80 percent']")
+        road=driving.find("LayoutComponent[@name='Road scene pane']")
+        metrics=driving.find("LayoutComponent[@name='Metrics pane']")
+        self.assertEqual(road.get('width'),'66.6666667')
+        self.assertEqual(metrics.get('width'),'33.3333333')
+        self.assertEqual(road.find('LayoutComponentStyle').get('widthUnitsValue'),'percent')
+        self.assertEqual(metrics.find('LayoutComponentStyle').get('widthUnitsValue'),'percent')
+        self.assertIsNotNone(road.find("LayoutComponent[@name='Road center']"))
+        self.assertIsNotNone(metrics.find("LayoutComponent[@name='Left edge']"))
+        self.assertIsNotNone(metrics.find("LayoutComponent[@name='Right edge']"))
+        self.assertEqual([box.get('name') for box in metrics.findall('LayoutComponent')],
+                         ['Right edge', 'Left edge'])
+        speed=self.scene.find(".//Text[@name='Current speed']")
+        speed_group=next(node for node in self.scene.iter('Node') if speed in node)
+        self.assertEqual(speed_group.get('scaleX'),'2.8')
         for name in ('Left edge','Right edge','Battery left','Gear right'):
             box=self.scene.find(f".//LayoutComponent[@name='{name}']")
             self.assertEqual(box.find('LayoutComponentStyle').get('layoutWidthScaleType'),'fill')
         for name in ('Right edge','Gear right'):
             style=self.scene.find(f".//LayoutComponent[@name='{name}']/LayoutComponentStyle")
             self.assertEqual(style.get('layoutAlignmentType'),'topRight')
+        self.assertEqual(speed_group.get('x'),'242')
+        self.assertEqual(speed_group.get('y'),'-143')
+        self.assertIsNone(self.scene.find(".//LayoutComponent[@name='Speed cluster anchor']"))
+        road_artwork=road.find(".//Node[@name='Native 800 pixel scene']")
+        self.assertEqual(road_artwork.get('scaleX'),'2.4')
+        self.assertEqual(road_artwork.get('scaleY'),'2.4')
+        self.assertEqual(road_artwork.get('x'),'-960')
+        self.assertEqual(road_artwork.get('y'),'-105')
+        approved=ET.parse(ROOT/'designs/model-y-juniper-stealth-grey/scene.rml').getroot()
+        for arrow_id in ('0:177', '0:187'):
+            self.assertEqual(approved.find(f".//Node[@id='{arrow_id}']").get('y'),'91')
+        center_binding=speed_group.find("DataBindContext[@propertyKey='13']")
+        self.assertIsNotNone(center_binding)
+        self.assertEqual(center_binding.get('sourcePathIds'),f"1:1-{IDS['egoSpeed']}")
+        for name in ('Autopilot above km/h','Autopilot above mph'):
+            badge=approved.find(f".//Node[@name='{name}']")
+            self.assertEqual(badge.get('scaleX'),'1.65')
+            self.assertEqual(badge.get('scaleY'),'1.65')
+            self.assertEqual(badge.get('y'),'35')
+        park_pane=approved.find(".//LayoutComponent[@name='Park full-width pane']")
+        self.assertEqual(park_pane.get('width'),'100')
+        park_artwork=park_pane.find(".//Node[@name='Park centered artwork']")
+        self.assertIsNotNone(park_artwork.find("Image[@id='0:145']"))
+        self.assertIsNotNone(park_artwork.find("Node[@id='0:889']"))
+        for gate in (approved.find(".//Node[@name='Autopilot outside Park']"),
+                     approved.find(".//Node[@id='0:207']")):
+            binding=gate.find("DataBindContext[@propertyKey='18']")
+            self.assertEqual(binding.get('sourcePathIds'),f"1:1-{IDS['gear']}")
+        for converter in approved.findall('DataConverterFormula'):
+            if converter.get('name','').endswith('unit center responsive'):
+                expected='641'
+                self.assertEqual(converter.find('FormulaTokenValue').get('operationValue'),expected)
+        self.assertEqual(
+            len([formula for formula in approved.findall('DataConverterFormula')
+                 if formula.get('name','').endswith('unit center responsive')]),2)
         for name in ('Road center','Autopilot center'):
             box=self.scene.find(f".//LayoutComponent[@name='{name}']")
             self.assertEqual(box.get('width'),'0')
@@ -381,12 +508,31 @@ class NewhavenDesignTest(unittest.TestCase):
         self.assertEqual((anchor.get('x'), anchor.get('y')), ('0', '108'))
         border = self.scene.find(".//Shape[@name='Sign red border']/Ellipse")
         self.assertEqual((border.get('width'), border.get('height')), ('96', '96'))
+        face = self.scene.find(".//Shape[@name='Sign face']/Ellipse")
+        self.assertEqual((face.get('width'), face.get('height')), ('81', '81'))
+
+    def test_unrestricted_limit_replaces_155_sign(self):
+        normal=self.scene.find(".//Node[@name='Known speed limit']")
+        unrestricted=self.scene.find(".//Node[@name='Unrestricted speed limit']")
+        self.assertIsNotNone(unrestricted)
+        self.assertEqual((normal.get('x'),normal.get('y')),
+                         (unrestricted.get('x'),unrestricted.get('y')))
+        self.assertEqual((normal.get('scaleX'), normal.get('scaleY')), ('2.25', '2.25'))
+        self.assertEqual((unrestricted.get('scaleX'), unrestricted.get('scaleY')), ('3', '3'))
+        icon=unrestricted.find("Image[@name='Unrestricted SVG raster']")
+        self.assertEqual(icon.get('assetId'),IMAGE_IDS['unrestricted'])
+        self.assertEqual(unrestricted.findall('Shape'),[])
+        for sign in (normal,unrestricted):
+            binding=sign.find("DataBindContext[@propertyKey='18']")
+            self.assertEqual(binding.get('sourcePathIds'),f"1:1-{IDS['fusedSpeedLimit']}")
+        approved=ET.parse(ROOT/'designs/model-y-juniper-stealth-grey/scene.rml').getroot()
+        self.assertIsNotNone(approved.find(".//Node[@name='Unrestricted speed limit']/Image[@name='Unrestricted SVG raster']"))
 
     def test_speed_readouts_keep_the_approved_optical_alignment(self):
         speed=self.scene.find(".//Text[@name='Current speed']")
         limit=self.scene.find(".//Node[@name='Known speed limit']")
         cruise=self.scene.find(".//Node[@name='Cruise anchor']")
-        self.assertEqual((speed.get('x'),speed.get('y')),('20','23'))
+        self.assertEqual((speed.get('x'),speed.get('y')),('-119','23'))
         self.assertEqual(limit.get('y'),'181')
         self.assertEqual(cruise.get('y'),'174.5')
 
@@ -433,7 +579,7 @@ class NewhavenDesignTest(unittest.TestCase):
                          min=min,max=max,round=round,floor=math.floor))
             self.assertEqual(percent,expected)
             self.assertEqual(min(1,max(0,21-percent)),int(percent<=20))
-        for name in ('Battery charge','Phone battery charge'):
+        for name in ('Battery charge','Phone charge'):
             ink=self.scene.find(f".//Shape[@name='{name}']/Fill/SolidColor")
             self.assertEqual({b.get('propertyKey') for b in ink}, {'118','136','210'})
 

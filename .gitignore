@@ -4,3 +4,4 @@ __pycache__/
 .DS_Store
 *.py[cod]
 .venv/
+.codex-remote-attachments/

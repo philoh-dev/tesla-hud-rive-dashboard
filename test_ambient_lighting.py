@@ -1,4 +1,4 @@
-"""Ambient binding contract and restrained, independently gated glow."""
+"""Ambient LED footer binding contract."""
 import unittest
 import xml.etree.ElementTree as ET
 from generate import ROOT,Scene,PROPERTIES,IDS
@@ -17,8 +17,11 @@ class AmbientLightingTest(unittest.TestCase):
             self.assertEqual(properties[name].get('id'),IDS[name])
             bindings=[b for b in document.iter('DataBindContext')
                       if b.get('sourcePathIds')==f'1:1-{IDS[name]}']
-            self.assertTrue(bindings,name)
-            self.assertEqual({b.get('propertyKey') for b in bindings},{'38' if kind=='Color' else '18'})
+            if name == 'ambientLightingBrightness':
+                self.assertFalse(bindings, 'brightness must not affect the footer')
+            else:
+                self.assertTrue(bindings,name)
+                self.assertEqual({b.get('propertyKey') for b in bindings},{'37' if kind=='Color' else '13'})
 
     def test_host_properties_keep_types_and_existing_ids(self):
         expected={'ambientLightingColor':'Color','ambientLightingBrightness':'Number',
@@ -31,20 +34,28 @@ class AmbientLightingTest(unittest.TestCase):
         self.assertEqual(IDS['ambientLightingAvailable'],'1:54')
         self.assertNotIn('1:100',IDS.values())
 
-    def test_glow_uses_color_and_separate_availability_brightness_gates(self):
+    def test_footer_uses_low_led_accent_and_theme_ink(self):
         document=Scene().build()
         main=document.find("Artboard[@name='Newhaven']")
-        glow=main.find("Node[@name='Ambient lighting availability']")
-        self.assertEqual(glow[0].get('sourcePathIds'),f"1:1-{IDS['ambientLightingAvailable']}")
-        brightness=glow.find("Node[@name='Ambient lighting brightness']")
-        self.assertEqual(brightness[0].get('sourcePathIds'),f"1:1-{IDS['ambientLightingBrightness']}")
-        gradient=glow.find('.//LinearGradient')
-        self.assertEqual(gradient[0][0].get('sourcePathIds'),f"1:1-{IDS['ambientLightingColor']}")
-        self.assertEqual(gradient[0][0].get('propertyKey'),'38')
-        self.assertEqual(gradient[-1].get('colorValue'),'00000000')
-        sources={b.get('sourcePathIds') for b in glow.iter('DataBindContext')}
-        self.assertEqual(sources,{f'1:1-{IDS[name]}' for name in
-                         ('ambientLightingColor','ambientLightingBrightness','ambientLightingAvailable')})
+        helpers=main.find("Node[@name='Ambient footer computation']")
+        self.assertIsNotNone(helpers)
+        self.assertIsNone(helpers.find('.//LinearGradient'))
+        footer=main.find(".//LayoutComponent[@name='Invisible status region 20 percent']")
+        gradient=footer.find("LayoutComponent[@name='Footer color field']/Fill[@name='Ambient LED backing']/LinearGradient")
+        self.assertIsNotNone(gradient)
+        park_rail=footer.find("LayoutComponent[@name='Footer color field']/LayoutComponent[@name='Park LED rail backing']")
+        self.assertIsNotNone(park_rail)
+        self.assertEqual(park_rail.get('height'), '14.4')
+        self.assertIsNotNone(park_rail.find("DataBindContext[@propertyKey='18']"))
+        self.assertEqual([stop.get('position') for stop in gradient.findall('GradientStop')],
+                         ['0','0.54','0.64','0.73','0.79','0.8','0.85','1'])
+        self.assertIsNone(footer.find(".//Fill[@name='Ambient footer background']"))
+        for style in footer.iter('TextStylePaint'):
+            fill = style.find('Fill/SolidColor')
+            self.assertIsNotNone(fill)
+            self.assertIsNone(style.find("Stroke[@name='Footer text outline']"))
+            self.assertEqual({b.get('sourcePathIds') for b in fill},
+                             {f"1:1-{IDS['darkMode']}"})
 
 
 if __name__=='__main__':

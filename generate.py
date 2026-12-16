@@ -34,6 +34,7 @@ ASSETS = {
     "right_red": "assets/blind-spot-right-wide.png",
     "right_grey": "assets/blind-spot-right-grey-wide.png",
     "autopilot": "assets/autopilot-road-scene-wide.png",
+    "unrestricted": "assets/optimized/unrestricted-speed.png",
 }
 IMAGE_IDS = {name: f"5:{index+1}" for index, name in enumerate(ASSETS)}
 
@@ -110,6 +111,18 @@ from road_projection_cache import SAMPLE_DEFAULTS
 for index,(name,value) in enumerate(SAMPLE_DEFAULTS.items()):
     PROPERTIES[name]=('Number',value)
     IDS[name]=f'9:{1000+index}'
+from ambient_footer import INTERNALS as FOOTER_INTERNALS, IDS as FOOTER_IDS, apply_ambient_footer
+for name,value in FOOTER_INTERNALS:
+    PROPERTIES[name]=('Number',value)
+    IDS[name]=FOOTER_IDS[name]
+PROPERTIES['accelPedalPos']=('Number',0)
+PROPERTIES['accelPedalAvailable']=('Boolean',False)
+IDS['accelPedalPos']='13:1'
+IDS['accelPedalAvailable']='13:2'
+PROPERTIES['kickdownEnabled']=('Boolean',False)
+PROPERTIES['kickdownThreshold']=('Number',80)
+IDS['kickdownEnabled']='13:3'
+IDS['kickdownThreshold']='13:4'
 
 
 def equal(value, number):
@@ -276,25 +289,8 @@ class Scene:
             self.bind(solid,source,key,self.formula(label+f' charge color {key}',
                       f'{normal}+({warning}-{normal})*({low})'))
 
-    def ambient_glow(self,main):
-        # Last visual sibling draws behind the dashboard contents. A single
-        # clipped vector gradient needs no bitmap, blur pass or animation loop.
-        available=self.node(main,'Ambient lighting availability')
-        self.bind(available,'ambientLightingAvailable',18,'2:3')
-        brightness=self.node(available,'Ambient lighting brightness')
-        self.bind(brightness,'ambientLightingBrightness',18,self.formula(
-                  'Ambient brightness','min(100,max(0,input))/100'))
-        strength=self.node(brightness,'Subtle ambient lighting strength')
-        strength.set('opacity','0.4')
-        shape=self.el(strength,'Shape',name='Ambient lower edge glow',x=3000,y=1080,id=self.ident())
-        self.el(shape,'Rectangle',width=6000,height=680,y=-340)
-        gradient=self.el(self.el(shape,'Fill'),'LinearGradient',
-                         startX=0,startY=0,endX=0,endY=-680)
-        color=self.el(gradient,'GradientStop',position=0,colorValue='FF000000')
-        self.bind(color,'ambientLightingColor',38)
-        shoulder=self.el(gradient,'GradientStop',position=.25,colorValue='FF000000')
-        self.bind(shoulder,'ambientLightingColor',38)
-        self.el(gradient,'GradientStop',position=1,colorValue='00000000')
+    def ambient_footer(self,main):
+        apply_ambient_footer(self,self.document)
 
     def paint(self, parent, color, stroke=0, light=None):
         p = self.el(parent, "Stroke" if stroke else "Fill", name="Paint",
@@ -330,12 +326,56 @@ class Scene:
     def phone_icon(self,parent):
         """Original phone outline, not an image asset."""
         icon=self.node(parent,'Phone battery device icon')
-        ink='FFB8C1C5'
+        ink='FF7C8589'
         self.polygon(icon,'Phone outline',[(0,0),(14,0),(14,25),(0,25)],
-                     ink,1.6,light='FF2D3436')
-        self.rect(icon,'Phone speaker',7,3,5,1.3,ink,.5,light='FF2D3436')
-        self.rect(icon,'Phone home indicator',7,22,4,1.3,ink,.5,light='FF2D3436')
+                     ink,1.6)
+        self.rect(icon,'Phone speaker',7,3,5,1.3,ink,.5)
+        self.rect(icon,'Phone home indicator',7,22,4,1.3,ink,.5)
+        phone_fill=self.rect(icon,'Phone charge',7,21,10,1,'FF5CBD68',.8,
+                             originX=.5,originY=1)
+        self.battery_color(phone_fill,'phoneBattery',FORMULAS['Phone Battery Percent'],'Phone battery')
+        self.bind(phone_fill,'phoneBattery',21,self.formula('Phone icon fill height',
+                  '('+FORMULAS['Phone Battery Percent']+')*0.16'))
+        self.rect(icon,'Phone empty interior',7,13,10,16,'FF252A2D',.8,
+                  originX=.5,light='FFECF0F1')
         return icon
+
+    def pedal_indicator(self, parent):
+        """Phone-height pedal glyph and percentage in the footer."""
+        badge=self.node(parent,'Accelerator pedal indicator',-400,31,
+                        scaleX=2.25,scaleY=2.25)
+        self.opacity(badge,'accelPedalAvailable','input','Pedal reading visible')
+        value=self.chain('Pedal percentage label',self.formula(
+            'Pedal percentage clamp','floor(min(100,max(0,input)))'),'2:1')
+        self.text(badge,'Pedal percentage','0',31,-7,42,24,18,'FFB8C1C5',
+                  prop='accelPedalPos',converter=value,light='FF2D3436')
+        sign=self.text(badge,'Pedal percent sign','%',53,-7,16,24,18,
+                       'FFB8C1C5',light='FF2D3436')
+        self.bind(sign,'accelPedalPos',13,self.formula('Pedal percent position',
+            '31+11*(1+min(1,max(0,input-9))+min(1,max(0,input-99)))'))
+        for x in (9.5,13,16.5):
+            self.rect(badge,f'Pedal rib {x}',x,7,0.7,21,'FFC7D0D3',.2,light='FF6B7478',originX=.5)
+        self.rect(badge,'Pedal face',13,5,14,25,'FF606B70',2.2,light='FFB9C1C4',originX=.5)
+        return badge
+
+    def kickdown_indicator(self, parent):
+        gate=self.node(parent,'Kickdown valid pedal gate')
+        self.opacity(gate,'accelPedalAvailable','input','Kickdown pedal reading available')
+        alert=self.text(gate,'Kickdown alert','KICKDOWN',-240,80,480,72,48,
+                        'FFFF9F0A',True,align='center',light='FFB45D00')
+        self.opacity(alert,'kickdownEnabled',
+                     'input*min(1,max(0,floor(accelPedalPos-max(10,min(95,kickdownThreshold))+1)))',
+                     'Kickdown threshold reached')
+        return gate
+
+    def unrestricted_speed_sign(self, parent):
+        """Display a smooth raster of the supplied SVG at its authored size."""
+        sign=self.node(parent,'Unrestricted speed limit',108,181,scaleX=3,scaleY=3)
+        self.opacity(sign,'fusedSpeedLimit',equal('input',155),'Unrestricted limit visible')
+        image=self.image(sign,'Unrestricted SVG raster','unrestricted',0,0)
+        image.set('scaleX',str(1/6))
+        image.set('scaleY',str(1/6))
+        return sign
 
     def text(self, parent, name, value, x, y, width, height, size, color="FFF4F7FA", bold=False,
              prop=None, converter="2:1", align="left", light=None):
@@ -433,6 +473,7 @@ class Scene:
             self.el(speed,'TextValueRun',styleId=identity,text='\u2009'+label,name='Inline unit')
 
         center = self.layout(driving, "Road center", width=0, fill_h=True)
+        self.kickdown_indicator(center)
         scene = self.node(center, "Native 800 pixel scene", -900,0,scaleX=2.25,scaleY=2.25)
         for side,x in (("left",240 if self.approved_layout else 200),
                        ("right",560 if self.approved_layout else 600)):
@@ -527,42 +568,42 @@ class Scene:
                     minOutput=off,maxOutput=on,clampLower=True,clampUpper=True)
             self.bind(ink,'adasOn',key,self.chain(f'Cruise caption assist {key}','2:3',channel))
         sign = self.node(right_box,"Known speed limit",108,181,scaleX=2.25,scaleY=2.25)
-        self.opacity(sign,"fusedSpeedLimit","min(1,max(0,input))","Limit known")
+        self.opacity(sign,"fusedSpeedLimit",f"min(1,max(0,input))*(1-{equal('input',155)})","Limit known")
         self.text(sign,"Speed limit value","130",-40,-35,80,70,36,"FF000000",True,
                   "fusedSpeedLimit",align="center")
-        self.ellipse(sign,"Sign face",0,0,76,76,"FFFFFFFF",light="FFECF0F1")
+        self.ellipse(sign,"Sign face",0,0,81,81,"FFFFFFFF",light="FFFFFFFF")
         self.ellipse(sign,"Sign red border",0,0,96,96,"FFE02020")
+        self.unrestricted_speed_sign(right_box)
 
         footer = self.layout(root,"Invisible status region 20 percent",fill_h=True,fill_w=True,
                              flexBasis=0,flexBasisUnitsValue="points")
         footer.set('fractionalHeight','1')
-        # Percentage insets preserve a centered 50% span at every phone width.
-        # A separate artboard stretches horizontally while keeping 14.4px height.
-        power_slot=self.layout(footer,'Bottom power bar slot',width=50,height=14.4,
+        # A separate artboard stretches across the bottom edge while keeping 14.4px height.
+        power_slot=self.layout(footer,'Bottom power bar slot',width=100,height=14.4,
                                widthUnitsValue='percent',
                                positionTypeValue='absolute',
-                               positionLeft=25,positionLeftUnitsValue='percent',
+                               positionLeft=0,positionLeftUnitsValue='percent',
                                positionBottom=0,positionBottomUnitsValue='points')
         power=self.el(power_slot,'NestedArtboardLeaf',name='Footer power and regeneration',
                       id=self.ident(),artboardId='6:1',fit='fill')
         self.opacity(power,'gear',f'1-({PARK})','Power bar outside Park')
         battery_col = self.layout(footer,"Battery left",fill_w=True,fill_h=True,flexBasis=0,flexBasisUnitsValue="points")
-        bat = self.node(battery_col,"Known battery",54,81,scaleX=2.25,scaleY=2.25)
+        bat = self.node(battery_col,"Known battery",54,16.66,scaleX=2.25,scaleY=2.25)
         self.opacity(bat,"fullPackEnergy",BATTERY_VISIBLE,"Battery Visible")
         converter = self.chain("Battery label",self.formula("Battery Percent",BATTERY),"2:1")
         label = self.node(bat,"Battery percentage label")
-        self.text(label,"Battery percentage","51",58,0,35,24,18,"FFB8C1C5",
+        self.text(label,"Battery percentage","51",54,0,35,24,18,"FFB8C1C5",
                   prop="nominalEnergyRemaining",converter=converter,light="FF2D3436")
-        percent = self.text(label,"Percent sign","%",80,0,22,24,18,"FFB8C1C5",light="FF2D3436")
+        percent = self.text(label,"Percent sign","%",76,0,22,24,18,"FFB8C1C5",light="FF2D3436")
         self.bind(percent,"nominalEnergyRemaining",13,self.formula("Percent position",
-            "58+11*(1+min(1,max(0,("+BATTERY+")-9))+min(1,max(0,("+BATTERY+")-99)))"))
-        fill = self.rect(bat,"Battery charge",2,12,40,10,"FF5CBD68",1,originX=0)
+            "54+11*(1+min(1,max(0,("+BATTERY+")-9))+min(1,max(0,("+BATTERY+")-99)))"))
+        fill = self.rect(bat,"Battery charge",2,12,36,14,"FF5CBD68",1,originX=0)
         self.battery_color(fill,'nominalEnergyRemaining',BATTERY,'Car battery')
-        self.bind(fill,"nominalEnergyRemaining",20,self.formula("Battery width",f"({BATTERY})*0.4"))
-        self.rect(bat,"Battery empty",22,12,40,10,"FF252A2D",1,light="FFECF0F1")
-        self.rect(bat,"Battery frame",22,12,44,14,"FF7C8589",2)
-        self.rect(bat,"Battery terminal",45.5,12,3,6,"FF7C8589",1)
-        odo_setting=self.node(battery_col,'Odometer setting',324,81,scaleX=2.25,scaleY=2.25)
+        self.bind(fill,"nominalEnergyRemaining",20,self.formula("Battery width",f"({BATTERY})*0.36"))
+        self.rect(bat,"Battery empty",20,12,36,14,"FF252A2D",1,light="FFECF0F1")
+        self.rect(bat,"Battery frame",20,12,40,18,"FF7C8589",2)
+        self.rect(bat,"Battery terminal",41.5,12,3,8,"FF7C8589",1)
+        odo_setting=self.node(battery_col,'Odometer setting',320,16.66,scaleX=2.25,scaleY=2.25)
         self.bind(odo_setting,'showOdometer',18,'2:3')
         odo=self.node(odo_setting,'Known odometer')
         self.opacity(odo,'odometer','max(0,1+min(0,input))','Odometer known')
@@ -601,27 +642,20 @@ class Scene:
                                      fontSize=18,fontAssetId='2:902',familyName='Inter',styleName='Medium')
                 self.paint(suffix_style,'FF7C8589',light='FF8B9396')
                 self.el(value,'TextValueRun',styleId=style_id,text='km',name='Odometer unit')
-        phone_setting=self.node(battery_col,'Phone battery setting',360,81,scaleX=2.25,scaleY=2.25)
+        phone_setting=self.node(battery_col,'Phone battery setting',360,16.66,scaleX=2.25,scaleY=2.25)
         self.bind(phone_setting,'showPhoneBattery',18,'2:3')
         phone=self.node(phone_setting,'Known phone battery')
         self.opacity(phone,'phoneBattery',FORMULAS['Phone Battery Known'],'Phone Battery Known')
         self.phone_icon(phone)
-        phone_bat=self.node(phone,'Phone battery gauge',22,0)
+        phone_bat=self.node(phone,'Phone battery gauge',20,0)
         phone_converter=self.chain('Phone battery label',
                                   self.formula('Phone Battery Percent',FORMULAS['Phone Battery Percent']),'2:1')
-        self.text(phone_bat,'Phone battery percentage','78',42,0,35,24,18,'FFB8C1C5',
+        self.text(phone_bat,'Phone battery percentage','78',5,0,35,24,18,'FFB8C1C5',
                   prop='phoneBattery',converter=phone_converter,light='FF2D3436')
-        phone_percent=self.text(phone_bat,'Phone percent sign','%',64,0,22,24,18,
+        phone_percent=self.text(phone_bat,'Phone percent sign','%',27,0,22,24,18,
                                 'FFB8C1C5',light='FF2D3436')
         self.bind(phone_percent,'phoneBattery',13,self.formula('Phone percent position',
-            '42+11*(1+min(1,max(0,input-9))+min(1,max(0,input-99)))'))
-        phone_fill=self.rect(phone_bat,'Phone battery charge',2,12,28,10,'FF5CBD68',1,originX=0)
-        self.battery_color(phone_fill,'phoneBattery',FORMULAS['Phone Battery Percent'],'Phone battery')
-        self.bind(phone_fill,'phoneBattery',20,self.formula('Phone battery width',
-                  '('+FORMULAS['Phone Battery Percent']+')*0.28'))
-        self.rect(phone_bat,'Phone battery empty',16,12,28,10,'FF252A2D',1,light='FFECF0F1')
-        self.rect(phone_bat,'Phone battery frame',16,12,32,14,'FF7C8589',2)
-        self.rect(phone_bat,'Phone battery terminal',33.5,12,3,6,'FF7C8589',1)
+            '5+11*(1+min(1,max(0,input-9))+min(1,max(0,input-99)))'))
         ap_col = self.layout(footer,"Autopilot center",width=0,fill_h=True)
         ap = self.image(self.node(ap_col,"Autopilot anchor",0,108,scaleX=2.025,scaleY=2.025),
                         "Autopilot","autopilot",0,0)
@@ -632,11 +666,12 @@ class Scene:
         gear_col = self.layout(footer,"Gear right",fill_w=True,fill_h=True,layoutAlignmentType="topRight",
                                flexBasis=0,flexBasisUnitsValue="points")
         gear_box = self.layout(gear_col,"Gear anchor",width=108,fill_h=True)
+        self.pedal_indicator(gear_box)
         # Share the right-edge anchor with the gear, independent of viewport width.
         battery_col.remove(phone_setting)
         gear_box.append(phone_setting)
-        phone_setting.set('x','-270')
-        gear_node = self.node(gear_box,"Selected gear",0,76.5,scaleX=2.25,scaleY=2.25)
+        phone_setting.set('x','-190')
+        gear_node = self.node(gear_box,"Selected gear",0,4.16,scaleX=2.25,scaleY=2.25)
         for letter,value in (("P",1),("R",2),("N",3),("D",4),("—",0)):
             txt = self.text(gear_node,"Gear "+letter,letter,0,0,24,28,24,align="right",light="FF2D3436")
             self.opacity(txt,"gear",equal("gear",value),"Gear "+letter)
@@ -655,7 +690,9 @@ class Scene:
             apply_projection(self,self.document)
             from vehicle_angles import apply_angle_sprites
             apply_angle_sprites(self,self.document)
-        self.ambient_glow(main)
+        self.ambient_footer(main)
+        from split_dashboard_layout import apply_split_layout
+        apply_split_layout(self,self.document)
         return self.document
 
     def number_condition(self,transition,prop,value,operator='equal'):
@@ -716,12 +753,12 @@ class Scene:
                       width=900,height=14.4,clip=True,styleId='6:2',
                       viewModelId='1:1',viewModelInstanceId='1:2',isComponent=True)
         self.el(board,'LayoutComponentStyle',name='Power bar layout',id='6:2')
-        power=self.rect(board,'Consumption fill',450,7.2,1,14.4,'FFB8C1C5',4.5,
+        power=self.rect(board,'Consumption fill',450,7.2,1,14.4,'FFB8C1C5',0,
                         originX=1,light='FF2D3436')
         self.bind(power,'powerLevel',20,self.formula('Power Up',FORMULAS['Power Up']))
-        regen=self.rect(board,'Recuperation fill',450,7.2,1,14.4,'FF5CBD68',4.5,originX=0)
+        regen=self.rect(board,'Recuperation fill',450,7.2,1,14.4,'FF5CBD68',0,originX=0)
         self.bind(regen,'powerLevel',20,self.formula('Power Down',FORMULAS['Power Down']))
-        self.rect(board,'Power track',450,7.2,900,14.4,'FF2B3236',6.75,light='FFECF0F1')
+        self.rect(board,'Power track',450,7.2,900,14.4,'FF2B3236',0,light='FFECF0F1')
 
     def road_artboard(self):
         road=self.el(self.document,"Artboard",name="Road motion",id="4:1",width=800,height=384,

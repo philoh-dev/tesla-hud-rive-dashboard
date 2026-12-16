@@ -29,11 +29,13 @@ These options describe the artwork, not DashKit hardware compatibility.
 - Car and phone batteries, power consumption and recuperation.
 - Animated road, assist lanes, turn signals and blind-spot warnings.
 - Separate Park/Drive views, light/dark themes and responsive layout.
-- Juniper: curved lane projection and angle-specific vehicle views.
+- Ambient-light accent, accelerator pedal percentage and kickdown alert.
 
 ## Previews
 
-Model Y Juniper Stealth Grey with demo telemetry. Click an image for full size.
+Model Y Juniper Stealth Grey with cyan ambient lighting and demo telemetry at
+the 2340 × 1080 layout size.
+Click an image for full size.
 
 | State | Light theme | Dark theme |
 | --- | --- | --- |

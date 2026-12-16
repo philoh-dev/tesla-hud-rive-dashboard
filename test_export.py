@@ -81,8 +81,8 @@ class CompactExportTest(unittest.TestCase):
             trim_and_share_textures(doc)
             self.assertEqual(bindings,[dict(b.attrib) for b in doc.iter('DataBindContext')])
             outputs={a.get('id'):a.get('file') for a in doc.iter('ImageAsset')}
-            self.assertEqual(len(outputs),6)
-            self.assertEqual(len(set(outputs.values())),6)
+            self.assertEqual(len(outputs),7)
+            self.assertEqual(len(set(outputs.values())),7)
             for image in doc.iter('Image'):
                 before=images[image.get('id')]
                 info=records[Path(assets[before['assetId']]).relative_to(ROOT).as_posix()]

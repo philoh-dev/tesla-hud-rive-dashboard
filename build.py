@@ -8,7 +8,7 @@ import subprocess
 
 from generate import ROOT, generate, VEHICLES, DEFAULT_VEHICLE
 from universal import UNIVERSAL_TARGET, generate_universal
-from optimize_export import prepare_export
+from optimize_export import prepare_export, prepare_approved_export
 
 OUTPUT = ROOT / 'dashboard' / 'model-y-juniper-stealth-grey.riv'
 
@@ -27,7 +27,7 @@ def main():
         targets=(UNIVERSAL_TARGET,) if args.universal else (args.vehicle,) if args.vehicle else (*VEHICLES,UNIVERSAL_TARGET)
         for vehicle in targets:
             if vehicle==DEFAULT_VEHICLE:
-                project = ROOT / 'designs' / vehicle
+                project = prepare_approved_export(ROOT / 'designs' / vehicle)
             else:
                 if vehicle==UNIVERSAL_TARGET:
                     generate_universal()
